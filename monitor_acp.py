@@ -4,18 +4,20 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import requests
 from PIL import Image
 from shapely.geometry import Point, Polygon
 
-# 1. Fuentes de ACP (SMN) y caché de imágenes (SINARAME)
+# 1. Fuentes de ACP (SMN) y caché de imágenes (SINARAME en hora ART)
 FEED_URLS = [
     "https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml",
     "https://ssl.smn.gob.ar/feeds/avisocorto_GeoRSS.xml",
 ]
 SINARAME_CACHE_BASE = "https://radares.hidricosargentina.gob.ar/cache"
+TZ_SINARAME = ZoneInfo("America/Argentina/Buenos_Aires")
 
 # 2. Archivos de entrada, memoria y salida
 AEROPUERTOS_CSV = Path("radares_aeropuerto.csv")
@@ -27,7 +29,7 @@ HEADERS = {
     "Referer": "https://radares.hidricosargentina.gob.ar/",
 }
 
-# Radares no-RMA (INTA) presentes en la planilla: se prueban en /cache/ pero sin romper el flujo
+# Radares no-RMA (INTA) presentes en la planilla: se prueban en /cache/ sin cortar el flujo
 RADARES_NO_RMA = {"ANG", "PAR", "PER"}
 
 
@@ -127,12 +129,12 @@ def extraer_poligonos_acp(xml_texto: str) -> list[dict]:
 
 
 def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -> tuple[bool, str]:
-    ahora_utc = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-    ahora_utc = ahora_utc.replace(minute=(ahora_utc.minute // 10) * 10)
+    ahora_art = datetime.now(TZ_SINARAME).replace(second=0, microsecond=0)
+    ahora_art = ahora_art.replace(minute=(ahora_art.minute // 10) * 10)
 
     cuadros = []
-    for paso in range(18):  # Hasta 3 horas hacia atrás en cortes de 10 minutos
-        ts = (ahora_utc - timedelta(minutes=10 * paso)).strftime("%Y%m%d%H%M%S")
+    for paso in range(18):  # Hasta 3 horas hacia atrás en cortes de 10 minutos (ART)
+        ts = (ahora_art - timedelta(minutes=10 * paso)).strftime("%Y%m%d%H%M%S")
         url = f"{SINARAME_CACHE_BASE}/{radar}/{ts}.png"
         try:
             resp = requests.get(url, headers=HEADERS, timeout=10)
@@ -159,7 +161,7 @@ def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -
         duration=600,
         loop=0,
     )
-    return True, f"{cuadros[0][0]}Z -> {cuadros[-1][0]}Z ({len(cuadros)} cuadros)"
+    return True, f"{cuadros[0][0]} ART -> {cuadros[-1][0]} ART ({len(cuadros)} cuadros)"
 
 
 def main() -> None:
@@ -211,7 +213,7 @@ def main() -> None:
                 gifs_creados.append({
                     "radar": rad,
                     "archivo": str(archivo_gif),
-                    "rango_utc": detalle,
+                    "rango_art": detalle,
                 })
 
         estado[acp_id] = {
@@ -232,6 +234,10 @@ def main() -> None:
         json.dumps(resumen_corrida, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+
+
+if __name__ == "__main__":
+    main()
 
 
 if __name__ == "__main__":
