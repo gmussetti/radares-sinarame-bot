@@ -19,8 +19,9 @@ FEED_URLS = [
 SINARAME_CACHE_BASE = "https://radares.hidricosargentina.gob.ar/cache"
 TZ_SINARAME = ZoneInfo("America/Argentina/Buenos_Aires")
 
-# 2. Archivos de entrada, memoria y salida
+# 2. Archivos de entrada, fondos, memoria y salida
 AEROPUERTOS_CSV = Path("radares_aeropuerto.csv")
+FONDOS_DIR = Path("fondos")
 ESTADO_FILE = Path("estado_acp.json")
 SALIDA_DIR = Path("salida_gifs")
 
@@ -128,6 +129,20 @@ def extraer_poligonos_acp(xml_texto: str) -> list[dict]:
     return avisos
 
 
+def componer_con_fondo(radar: str, img_radar: Image.Image) -> Image.Image:
+    radar_rgba = img_radar.convert("RGBA")
+    fondo_path = FONDOS_DIR / f"{radar}.png"
+    if not fondo_path.exists():
+        fondo_path = FONDOS_DIR / "default.png"
+    if not fondo_path.exists():
+        return radar_rgba
+
+    fondo = Image.open(fondo_path).convert("RGBA")
+    if fondo.size != radar_rgba.size:
+        fondo = fondo.resize(radar_rgba.size, Image.Resampling.BILINEAR)
+    return Image.alpha_composite(fondo, radar_rgba)
+
+
 def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -> tuple[bool, str]:
     ahora_art = datetime.now(TZ_SINARAME).replace(second=0, microsecond=0)
     ahora_art = ahora_art.replace(minute=(ahora_art.minute // 10) * 10)
@@ -139,8 +154,9 @@ def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -
         try:
             resp = requests.get(url, headers=HEADERS, timeout=10)
             if resp.status_code == 200 and resp.headers.get("content-type", "").startswith("image"):
-                img = Image.open(BytesIO(resp.content)).convert("RGBA")
-                if img.size[0] > 50 and img.size[1] > 50:
+                img_raw = Image.open(BytesIO(resp.content))
+                if img_raw.size[0] > 50 and img_raw.size[1] > 50:
+                    img = componer_con_fondo(radar, img_raw)
                     cuadros.append((ts, img))
         except requests.RequestException:
             continue
@@ -238,6 +254,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
 
 if __name__ == "__main__":
