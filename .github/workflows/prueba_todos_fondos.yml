@@ -1,0 +1,36 @@
+name: Prueba Todos los Radares con Fondo
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-todos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Generar GIFs compuestos de prueba (RMA1 a RMA21)
+        run: |
+          python - << 'EOF'
+          from pathlib import Path
+          import monitor_acp as m
+
+          salida = Path("salida_gifs/prueba_fondos")
+          salida.mkdir(parents=True, exist_ok=True)
+
+          for i in range(1, 22):
+              radar = f"RMA{i}"
+              destino = salida / f"test_{radar}_fondo.gif"
+              ok, det = m.generar_gif_sinarame(radar, destino)
+              print(f"{radar}: {'OK' if ok else 'OMITIDO'} ({det})")
+          EOF
+      - name: Subir artefactos de prueba
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-todos-fondos
+          path: salida_gifs/prueba_fondos/*.gif
+          if-no-files-found: ignore
