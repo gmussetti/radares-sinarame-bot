@@ -1,0 +1,24 @@
+name: Prueba GIF con Fondo
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-fondo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Generar GIF compuesto de prueba
+        run: |
+          python -c "from pathlib import Path; import monitor_acp as m; ok, det = m.generar_gif_sinarame('RMA5', Path('salida_gifs/test_RMA5_fondo.gif')); print(ok, det)"
+      - name: Subir artefacto de prueba
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-gif-fondo
+          path: salida_gifs/test_RMA5_fondo.gif
+          if-no-files-found: ignore
