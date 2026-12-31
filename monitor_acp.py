@@ -1,0 +1,238 @@
+import json
+import re
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
+from pathlib import Path
+
+import pandas as pd
+import requests
+from PIL import Image
+from shapely.geometry import Point, Polygon
+
+# 1. Fuentes de ACP (SMN) y caché de imágenes (SINARAME)
+FEED_URLS = [
+    "https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml",
+    "https://ssl.smn.gob.ar/feeds/avisocorto_GeoRSS.xml",
+]
+SINARAME_CACHE_BASE = "https://radares.hidricosargentina.gob.ar/cache"
+
+# 2. Archivos de entrada, memoria y salida
+AEROPUERTOS_CSV = Path("radares_aeropuerto.csv")
+ESTADO_FILE = Path("estado_acp.json")
+SALIDA_DIR = Path("salida_gifs")
+
+HEADERS = {
+    "User-Agent": "Mozilla/5.0",
+    "Referer": "https://radares.hidricosargentina.gob.ar/",
+}
+
+# Radares no-RMA (INTA) presentes en la planilla: se prueban en /cache/ pero sin romper el flujo
+RADARES_NO_RMA = {"ANG", "PAR", "PER"}
+
+
+def cargar_estado() -> dict:
+    if not ESTADO_FILE.exists():
+        return {}
+    try:
+        return json.loads(ESTADO_FILE.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+
+
+def guardar_estado(estado: dict) -> None:
+    ESTADO_FILE.write_text(
+        json.dumps(estado, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+def normalizar_radar_sinarame(codigo: str) -> str | None:
+    limpio = codigo.strip().upper()
+    if not limpio or "NO CUBIERTO" in limpio:
+        return None
+    if limpio.endswith("_240"):
+        limpio = limpio[:-4]
+    return limpio
+
+
+def cargar_aeropuertos(ruta: Path = AEROPUERTOS_CSV) -> list[dict]:
+    if not ruta.exists():
+        print(f"Aviso: no se encontró {ruta}; no se realizará el cruce geográfico.")
+        return []
+
+    df = pd.read_csv(ruta)
+    col_codigo = "CÓDIGO" if "CÓDIGO" in df.columns else "CODIGO"
+    aeropuertos = []
+
+    for _, fila in df.iterrows():
+        try:
+            lat = float(fila["LATITUD"])
+            lon = float(fila["LONGITUD"])
+        except (KeyError, ValueError, TypeError):
+            continue
+
+        radares = []
+        for cod in str(fila.get(col_codigo, "")).split(","):
+            rad = normalizar_radar_sinarame(cod)
+            if rad and rad not in radares:
+                radares.append(rad)
+
+        aeropuertos.append({
+            "oaci": str(fila.get("OACI", "")).strip(),
+            "ad": str(fila.get("AD", "")).strip(),
+            "lat": lat,
+            "lon": lon,
+            "radares": radares,
+        })
+
+    return aeropuertos
+
+
+def extraer_poligonos_acp(xml_texto: str) -> list[dict]:
+    avisos = []
+    try:
+        raiz = ET.fromstring(xml_texto)
+    except ET.ParseError:
+        return avisos
+
+    for idx, item in enumerate(raiz.findall(".//item")):
+        titulo = (item.findtext("title") or "").strip()
+        enlace = (item.findtext("link") or "").strip()
+        acp_id = (item.findtext("guid") or enlace or titulo or f"acp_{idx}").strip()
+        contenido = ET.tostring(item, encoding="unicode", method="xml")
+
+        pares = re.findall(r"(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)", contenido)
+        vertices = []
+        for a, b in pares:
+            lat, lon = float(a), float(b)
+            if -60 <= lat <= -20 and -76 <= lon <= -52:
+                vertices.append((lon, lat))
+
+        if len(vertices) >= 3:
+            try:
+                poligono = Polygon(vertices)
+                if not poligono.is_valid:
+                    poligono = poligono.buffer(0)
+                if not poligono.is_empty:
+                    avisos.append({
+                        "id": acp_id,
+                        "titulo": titulo,
+                        "poligono": poligono,
+                    })
+            except Exception:
+                continue
+
+    return avisos
+
+
+def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -> tuple[bool, str]:
+    ahora_utc = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    ahora_utc = ahora_utc.replace(minute=(ahora_utc.minute // 10) * 10)
+
+    cuadros = []
+    for paso in range(18):  # Hasta 3 horas hacia atrás en cortes de 10 minutos
+        ts = (ahora_utc - timedelta(minutes=10 * paso)).strftime("%Y%m%d%H%M%S")
+        url = f"{SINARAME_CACHE_BASE}/{radar}/{ts}.png"
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=10)
+            if resp.status_code == 200 and resp.headers.get("content-type", "").startswith("image"):
+                img = Image.open(BytesIO(resp.content)).convert("RGBA")
+                if img.size[0] > 50 and img.size[1] > 50:
+                    cuadros.append((ts, img))
+        except requests.RequestException:
+            continue
+
+        if len(cuadros) == cantidad_cuadros:
+            break
+
+    if len(cuadros) < 2:
+        nota = " (radar no-RMA, sin cobertura confirmada en SINARAME)" if radar in RADARES_NO_RMA else ""
+        return False, f"sin cuadros suficientes{nota}"
+
+    cuadros.sort(key=lambda x: x[0])
+    imagenes = [c[1] for c in cuadros]
+    imagenes[0].save(
+        destino,
+        save_all=True,
+        append_images=imagenes[1:],
+        duration=600,
+        loop=0,
+    )
+    return True, f"{cuadros[0][0]}Z -> {cuadros[-1][0]}Z ({len(cuadros)} cuadros)"
+
+
+def main() -> None:
+    SALIDA_DIR.mkdir(exist_ok=True)
+    aeropuertos = cargar_aeropuertos()
+    estado = cargar_estado()
+
+    avisos = []
+    for url in FEED_URLS:
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=15)
+            if resp.status_code == 200:
+                avisos.extend(extraer_poligonos_acp(resp.text))
+        except requests.RequestException as exc:
+            print(f"Error leyendo feed ACP {url}: {exc}")
+
+    print(f"Avisos ACP con polígono: {len(avisos)}")
+
+    corrida_utc = datetime.now(timezone.utc).strftime("%Y%m%d_%H%MZ")
+    resumen_corrida = []
+
+    for aviso in avisos:
+        acp_id = aviso["id"]
+        if acp_id in estado:
+            continue
+
+        afectados = [
+            ad for ad in aeropuertos
+            if aviso["poligono"].covers(Point(ad["lon"], ad["lat"]))
+        ]
+        if not afectados:
+            continue
+
+        radares_objetivo = []
+        for ad in afectados:
+            for rad in ad["radares"]:
+                if rad not in radares_objetivo:
+                    radares_objetivo.append(rad)
+
+        ads_texto = ", ".join(f"{a['oaci']} ({a['ad']})" for a in afectados)
+        print(f"[ACP] {aviso['titulo'] or acp_id} | Aeropuertos: {ads_texto}")
+
+        gifs_creados = []
+        for rad in radares_objetivo:
+            archivo_gif = SALIDA_DIR / f"{rad}_{corrida_utc}.gif"
+            ok, detalle = generar_gif_sinarame(rad, archivo_gif)
+            print(f"  - {rad}: {'OK' if ok else 'OMITIDO'} ({detalle})")
+            if ok:
+                gifs_creados.append({
+                    "radar": rad,
+                    "archivo": str(archivo_gif),
+                    "rango_utc": detalle,
+                })
+
+        estado[acp_id] = {
+            "detectado_utc": datetime.now(timezone.utc).isoformat(),
+            "aeropuertos": [a["oaci"] for a in afectados],
+            "radares": radares_objetivo,
+            "gifs": gifs_creados,
+        }
+        resumen_corrida.append({
+            "acp_id": acp_id,
+            "titulo": aviso["titulo"],
+            "aeropuertos": ads_texto,
+            "gifs": gifs_creados,
+        })
+
+    guardar_estado(estado)
+    (SALIDA_DIR / "ultimo_resumen.json").write_text(
+        json.dumps(resumen_corrida, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+if __name__ == "__main__":
+    main()
