@@ -1,0 +1,20 @@
+name: Test GIF SINARAME
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-gif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python test_gif_sinarame.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-gif-sinarame
+          path: salida_gifs/test_*.gif
+          if-no-files-found: ignore
