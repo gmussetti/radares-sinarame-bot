@@ -1,0 +1,55 @@
+FIR,OACI,AD,PROVINCIA,LATITUD,LONGITUD,RADAR,CÓDIGO
+Resistencia,SARC,Corrientes,Corrientes,-27.4,-58.8,Resistencia (Chaco),RMA4
+,SARE,Resistencia,Chaco,-27.4,-59.1,Resistencia (Chaco),RMA4
+,SARF,Formosa,Formosa,-26.2,-58.2,Resistencia (Chaco),RMA4
+,SARI,Cataratas del Iguazú,Misiones,-25.7,-54.5,Bernardo de Irigoyen (Misiones),RMA5
+,SARL,Paso de los Libres,Corrientes,-29.7,-57.2,Mercedes (Corrientes),RMA8
+,SARP,Posadas,Misiones,-27.4,-56,Ituzaingó (Corrientes),RMA13
+,SATG,Goya,Corrientes,-29.1,-59.2,Mercedes (Corrientes),RMA8
+,SATR,Reconquista,Santa Fe,-29.2,-59,Mercedes (Corrientes),RMA8
+Córdoba,SACO,Cordoba,Córdoba,-31.3,-64.2,Córdoba (Córdoba),RMA1
+,SANC,Catamarca,Catamarca,-28.6,-65.8,Termas de Río Hondo (Santiago del Estero),RMA11
+,SANE,Santiago del Estero,Santiago del Estero,-27.8,-64.3,Termas de Río Hondo (Santiago del Estero),RMA11
+,SANL,La Rioja,La Rioja,-29.4,-66.8,Patquía (La Rioja),RMA15
+,SANT,Tucumán,Tucumán,-26.9,-65.1,Termas de Río Hondo (Santiago del Estero),RMA11
+,SAOS,Santa Rosa de Conlara,San Luis,-32.2,-65.1,Villa Reynolds (San Luis),RMA16
+,SASA,Salta,Salta,-24.9,-65.5,Las Lajitas (Salta),RMA20
+,SASJ,Jujuy,Jujuy,-24.4,-65.1,Las Lajitas (Salta),RMA20
+,SANR,Río Hondo,Santiago del Estero,-27.5,-64.9,Termas de Río Hondo (Santiago del Estero),RMA11
+,SAOC,Río Cuarto,Córdoba,-33.1,-64.3,Alejandro Roca (Córdoba),RMA17
+Mendoza,SANU,San Juan,San Juan,-31.6,-68.4,Santa Rosa (Mendoza),RMA19
+,SAME,Mendoza,Mendoza,-32.8,-68.8,Santa Rosa (Mendoza),RMA19
+,SAMM,Malargüe,Mendoza,-35.5,-69.6,No cubierto,No cubierto
+,SAMR,San Rafael,Mendoza,-34.6,-68.4,Santa Rosa (Mendoza),RMA19
+,SAOU,San Luis,San Luis,-33.3,-66.4,Villa Reynolds (San Luis),RMA16
+,SAOR,Villa Reynolds,San Luis,-33.7,-65.4,Villa Reynolds (San Luis),RMA16
+Ezeiza,SAAC,Concordia,Entre Ríos,-31.3,-58,No cubierto,No cubierto
+,SAAG,Gualeguaychú,Entre Ríos,-33,-58.6,Ezeiza (Buenos Aires),RMA2
+,SAAJ,Junín,Buenos Aires,-34.5,-60.9,Bolívar (Buenos Aires),RMA14
+,SAAP,Paraná,Entre Ríos,-31.8,-60.5,No cubierto,No cubierto
+,SAAR,Rosario,Santa Fe,-32.9,-60.8,No cubierto,No cubierto
+,SAAV,Sauce Viejo,Santa Fe,-31.7,-60.8,No cubierto,No cubierto
+,SABE,Aeroparque,Buenos Aires,-34.5,-58.4,Ezeiza (Buenos Aires),RMA2
+,SADJ,Moreno,Buenos Aires,-34.5,-58.8,Ezeiza (Buenos Aires),RMA2
+,SADL,La Plata,Buenos Aires,-35,-57.9,Ezeiza (Buenos Aires),RMA2
+,SADM,Morón,Buenos Aires,-34.7,-58.6,Ezeiza (Buenos Aires),RMA2
+,SADF,San Fernando,Buenos Aires,-34.5,-58.6,Ezeiza (Buenos Aires),RMA2
+,SADP,Palomar,Buenos Aires,-34.6,-58.6,Ezeiza (Buenos Aires),RMA2
+,SAEZ,Ezeiza,Buenos Aires,-34.8,-58.4,Ezeiza (Buenos Aires),RMA2
+,SAZB,Bahía Blanca,Buenos Aires,-38.7,-62.1,Bahía Blanca (Buenos Aires),RMA10
+,SAZG,General Pico,La Pampa,-35.7,-63.8,No cubierto,No cubierto
+,SAZM,Mar del Plata,Buenos Aires,-37.9,-57.6,Mar del Plata (Buenos Aires),RMA6
+,SAZN,Neuquén,Neuquén,-38.9,-68.2,Neuquén (Neuquén),RMA7
+,SAZR,Santa Rosa,La Pampa,-36.6,-64.3,No cubierto,No cubierto
+,SAZS,San Carlos de Bariloche,Neuquén,-41.2,-71.2,No cubierto,No cubierto
+,SAZT,Tandil,Buenos Aires,-37.2,-59.2,Mar del Plata (Buenos Aires),RMA6
+,SAZY,San Martín de Los Andes,Neuquén,-40.1,-71.1,No cubierto,No cubierto
+Comodoro Rivadavia,SAVC,Comodoro Rivadavia,Chubut,-45.8,-67.5,No cubierto,No cubierto
+,SAVE,Esquel,Chubut,-42.9,-71.1,No cubierto,No cubierto
+,SAVT,Trelew,Chubut,-43.2,-65.3,No cubierto,No cubierto
+,SAVV,Viedma,Río Negro,-40.9,-63,Las Grutas (Río Negro),RMA12
+,SAVY,Puerto Madryn,Chubut,-42.8,-65.1,Las Grutas (Río Negro),RMA12
+,SAWC,El Calafate,Santa Cruz,-50.3,-72.1,No cubierto,No cubierto
+,SAWE,Río Grande,Tierra del Fuego,-53.8,-67.8,Río Grande (Tierra del Fuego),RMA9
+,SAWH,Ushuaia,Tierra del Fuego,-54.4,-68.3,Río Grande (Tierra del Fuego),RMA9
+,SAWG,Río Gallegos,Santa Cruz,-51.6,-69.3,No cubierto,No cubierto
