@@ -3,12 +3,16 @@ name: SINARAME ACP Bot
 on:
   schedule:
     - cron: "*/5 * * * *"
-  workflow_dispatch:
+    workflow_dispatch:
     inputs:
       force_test:
         description: "Forzar envío de prueba sin ACP (true/false)"
         required: false
         default: "false"
+      test_radar:
+        description: "Radar para prueba (ej. RMA7 para Neuquén)"
+        required: false
+        default: "RMA7"
 
 permissions:
   contents: write
