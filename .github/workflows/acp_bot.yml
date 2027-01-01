@@ -3,7 +3,7 @@ name: SINARAME ACP Bot
 on:
   schedule:
     - cron: "*/5 * * * *"
-    workflow_dispatch:
+  workflow_dispatch:
     inputs:
       force_test:
         description: "Forzar envío de prueba sin ACP (true/false)"
@@ -51,3 +51,4 @@ jobs:
           else
             echo "Sin cambios en estado_acp.json"
           fi
+
