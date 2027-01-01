@@ -1,1 +1,19 @@
-{}
+{
+  "https://www.smn.gob.ar/rss": {
+    "detectado_utc": "2027-01-01T23:26:53.297500+00:00",
+    "aeropuertos": [
+      "SAMR"
+    ],
+    "radares": [
+      "RMA19"
+    ],
+    "gifs": [
+      {
+        "radar": "RMA19",
+        "archivo": "salida_gifs/RMA19_20270101_2326Z.gif",
+        "rango_art": "20270101192000 ART -> 20270101201000 ART (6 cuadros)",
+        "telegram_enviado": true
+      }
+    ]
+  }
+}
