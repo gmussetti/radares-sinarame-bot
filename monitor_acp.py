@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
@@ -180,8 +181,47 @@ def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -
     return True, f"{cuadros[0][0]} ART -> {cuadros[-1][0]} ART ({len(cuadros)} cuadros)"
 
 
+def enviar_gif_telegram(archivo_gif: Path, caption: str) -> bool:
+    token = os.getenv("TELEGRAM_BOT_TOKEN")
+    chat_id = os.getenv("TELEGRAM_CHAT_ID")
+    if not token or not chat_id:
+        print("Aviso: faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID; no se envía a Telegram.")
+        return False
+
+    url = f"https://api.telegram.org/bot{token}/sendAnimation"
+    try:
+        with archivo_gif.open("rb") as f:
+            resp = requests.post(
+                url,
+                data={"chat_id": chat_id, "caption": caption[:1024]},
+                files={"animation": f},
+                timeout=30,
+            )
+        if resp.status_code == 200:
+            print(f" - Telegram OK: {archivo_gif.name}")
+            return True
+        print(f" - Error Telegram ({resp.status_code}): {resp.text}")
+        return False
+    except requests.RequestException as exc:
+        print(f" - Error de red enviando a Telegram: {exc}")
+        return False
+
+
 def main() -> None:
     SALIDA_DIR.mkdir(exist_ok=True)
+    corrida_utc = datetime.now(timezone.utc).strftime("%Y%m%d_%H%MZ")
+
+    # Modo de prueba manual para verificar GIF + Telegram sin depender de ACP activos
+    if os.getenv("FORCE_TEST", "").strip().lower() == "true":
+        radar_prueba = os.getenv("TEST_RADAR", "RMA2").strip().upper()
+        archivo_gif = SALIDA_DIR / f"TEST_{radar_prueba}_{corrida_utc}.gif"
+        ok, detalle = generar_gif_sinarame(radar_prueba, archivo_gif)
+        print(f"[TEST] {radar_prueba}: {'OK' if ok else 'OMITIDO'} ({detalle})")
+        if ok:
+            caption = f"PRUEBA SINARAME\nRadar: {radar_prueba}\n{detalle}"
+            enviar_gif_telegram(archivo_gif, caption)
+        return
+
     aeropuertos = cargar_aeropuertos()
     estado = cargar_estado()
 
@@ -196,7 +236,6 @@ def main() -> None:
 
     print(f"Avisos ACP con polígono: {len(avisos)}")
 
-    corrida_utc = datetime.now(timezone.utc).strftime("%Y%m%d_%H%MZ")
     resumen_corrida = []
 
     for aviso in avisos:
@@ -224,12 +263,20 @@ def main() -> None:
         for rad in radares_objetivo:
             archivo_gif = SALIDA_DIR / f"{rad}_{corrida_utc}.gif"
             ok, detalle = generar_gif_sinarame(rad, archivo_gif)
-            print(f"  - {rad}: {'OK' if ok else 'OMITIDO'} ({detalle})")
+            print(f" - {rad}: {'OK' if ok else 'OMITIDO'} ({detalle})")
             if ok:
+                caption = (
+                    f"ACP: {aviso['titulo'] or acp_id}\n"
+                    f"Aeropuertos: {ads_texto}\n"
+                    f"Radar: {rad}\n"
+                    f"{detalle}"
+                )
+                enviado = enviar_gif_telegram(archivo_gif, caption)
                 gifs_creados.append({
                     "radar": rad,
                     "archivo": str(archivo_gif),
                     "rango_art": detalle,
+                    "telegram_enviado": enviado,
                 })
 
         estado[acp_id] = {
@@ -254,3 +301,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
