@@ -1,4 +1,3 @@
-requests
-Pillow
-shapely
-pandas
+requests>=2.31.0
+Pillow>=10.0.0
+shapely>=2.0.0
