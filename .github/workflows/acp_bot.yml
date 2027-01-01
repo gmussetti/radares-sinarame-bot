@@ -1,34 +1,33 @@
-name: Monitor ACP Radar SINARAME
+name: SINARAME ACP Bot
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
-
-permissions:
-  contents: write
+    inputs:
+      force_test:
+        description: "Forzar envío de prueba sin ACP (true/false)"
+        required: false
+        default: "false"
 
 jobs:
-  run-monitor:
+  run-bot:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -r requirements.txt
-      - run: python monitor_acp.py
-      - name: Guardar estado y resumen
-        run: |
-          git config user.name "sinarame-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add estado_acp.json salida_gifs/ultimo_resumen.json
-          git diff --staged --quiet || (git commit -m "Update SINARAME ACP state" && git push)
-      - name: Subir GIFs generados
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gifs-sinarame
-          path: salida_gifs/*.gif
-          if-no-files-found: ignore
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar bot SINARAME
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORCE_TEST: ${{ inputs.force_test }}
+        run: python bot_sinarame.py
+
 
