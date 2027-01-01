@@ -37,6 +37,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FORCE_TEST: ${{ inputs.force_test }}
+          TEST_RADAR: ${{ inputs.test_radar }}
         run: python monitor_acp.py
 
       - name: Guardar estado_acp.json si cambió
