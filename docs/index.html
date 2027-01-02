@@ -24,7 +24,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 16px;
+      padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
       max-width: 720px;
       margin: 0 auto;
     }
@@ -41,6 +41,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
     }
     .brand img {
       width: 46px;
@@ -49,17 +50,20 @@
       object-fit: cover;
       border: 1px solid var(--border);
       background: #020617;
+      flex-shrink: 0;
     }
     header h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.01em; }
     header span { font-size: 0.78rem; color: var(--muted); }
     button.refresh {
-      background: transparent;
+      background: #1e293b;
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 7px 12px;
-      border-radius: 8px;
+      padding: 9px 14px;
+      border-radius: 10px;
       font-size: 0.85rem;
+      font-weight: 600;
       cursor: pointer;
+      flex-shrink: 0;
     }
     .grid { display: flex; flex-direction: column; gap: 16px; }
     .card {
@@ -124,7 +128,7 @@
     .btn-secondary { background: #334155; color: var(--text); }
     .toast {
       position: fixed;
-      bottom: 18px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
       left: 50%;
       transform: translateX(-50%);
       background: #020617;
@@ -231,6 +235,12 @@
       a.click();
     }
 
+    function timestampItem(item) {
+      if (!item.publicado_utc) return null;
+      const t = Date.parse(item.publicado_utc);
+      return Number.isNaN(t) ? null : t;
+    }
+
     async function cargarGifs() {
       const cont = document.getElementById("contenedor");
       const act = document.getElementById("ultima-act");
@@ -244,11 +254,16 @@
           : "Sin actualizaciones recientes";
 
         const ahora = Date.now();
-        const vigentes = (data.items || []).filter((item) => {
-          if (!item.publicado_utc) return true;
-          const t = Date.parse(item.publicado_utc);
-          return Number.isNaN(t) || (ahora - t) < 24 * 3600 * 1000;
-        });
+        const vigentes = (data.items || [])
+          .map((item, idx) => ({ item, idx, ts: timestampItem(item) }))
+          .filter(({ ts }) => ts === null || (ahora - ts) < 24 * 3600 * 1000)
+          .sort((a, b) => {
+            if (a.ts !== null && b.ts !== null) return b.ts - a.ts;
+            if (a.ts !== null) return -1;
+            if (b.ts !== null) return 1;
+            return a.idx - b.idx;
+          })
+          .map(({ item }) => item);
 
         if (vigentes.length === 0) {
           cont.innerHTML = `<div class="empty">No hay GIFs vigentes (se eliminan a las 24 h).</div>`;
