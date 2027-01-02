@@ -1,0 +1,55 @@
+FIR,OACI,AD,PROVINCIA,COORDENADAS,RADAR,CÓDIGO
+Resistencia,SARC,Corrientes,Corrientes,"-27.449056499169018, -58.762466557092594",Resistencia (Chaco),RMA4
+,SARE,Resistencia,Chaco,"-27.44346079514281, -59.05327216883093",Resistencia (Chaco),RMA4
+,SARF,Formosa,Formosa,"-26.21445128551678, -58.22900810415341",Resistencia (Chaco),RMA4
+,SARI,Cataratas del Iguazú,Misiones,"-25.73536833505891, -54.477984727734054",Bernardo de Irigoyen (Misiones),RMA5
+,SARL,Paso de los Libres,Corrientes,"-29.688721676496595, -57.152229137578516",Mercedes (Corrientes),RMA8
+,SARP,Posadas,Misiones,"-27.39181848758135, -55.97045581027966",Ituzaingó (Corrientes),RMA13
+,SATG,Goya,Corrientes,"-29.105659467797516, -59.218461756924995",Mercedes (Corrientes),RMA8
+,SATR,Reconquista,Santa Fe,"-29.204583777388255, -59.69007312413258",Mercedes (Corrientes),RMA8
+Córdoba,SACO,Cordoba,Córdoba,"-31.314777935115348, -64.20824613124539",Córdoba (Córdoba),RMA1
+,SANC,Catamarca,Catamarca,"-28.593046274256686, -65.75122788295153",Termas de Río Hondo (Santiago del Estero),RMA11
+,SANE,Santiago del Estero,Santiago del Estero,"-27.756557952902124, -64.3045549716378",Termas de Río Hondo (Santiago del Estero),RMA11
+,SANL,La Rioja,La Rioja,"-29.382899768435934, -66.79728082423162",Patquía (La Rioja),RMA15
+,SANT,Tucumán,Tucumán,"-26.835072596698023, -65.1037379728473",Termas de Río Hondo (Santiago del Estero),RMA11
+,SAOS,Santa Rosa de Conlara,San Luis,"-32.379550592631134, -65.18385590025612",Villa Reynolds (San Luis),RMA16
+,SASA,Salta,Salta,"-24.848989668503947, -65.48477122804154",Las Lajitas (Salta),RMA20
+,SASJ,Jujuy,Jujuy,"-24.388115107442914, -65.1004790506631",Las Lajitas (Salta),RMA20
+,SANR,Río Hondo,Santiago del Estero,"-27.505439487239123, -64.9364263912329",Termas de Río Hondo (Santiago del Estero),RMA11
+,SAOC,Río Cuarto,Córdoba,"-33.09696124311859, -64.2751636374668",Alejandro Roca (Córdoba),RMA17
+Mendoza,SANU,San Juan,San Juan,"-31.571409860103202, -68.41824758336061",Santa Rosa (Mendoza),RMA19
+,SAME,Mendoza,Mendoza,"-32.82767377652426, -68.79284877122245",Santa Rosa (Mendoza),RMA19
+,SAMM,Malargüe,Mendoza,"-35.483928398955, -69.58270141175781",No cubierto,No cubierto
+,SAMR,San Rafael,Mendoza,"-34.58853334482391, -68.40121001638451",Santa Rosa (Mendoza),RMA19
+,SAOU,San Luis,San Luis,"-33.27494239185534, -66.35679519826911",Villa Reynolds (San Luis),RMA16
+,SAOR,Villa Reynolds,San Luis,"-33.721133980324005, -65.37070409712064",Villa Reynolds (San Luis),RMA16
+Ezeiza,SAAC,Concordia,Entre Ríos,"-31.300160432772604, -58.00064027347092",No cubierto,No cubierto
+,SAAG,Gualeguaychú,Entre Ríos,"-33.01007146199787, -58.61288067991459",Ezeiza (Buenos Aires),RMA2
+,SAAJ,Junín,Buenos Aires,"-34.54876901297693, -60.93018934641204",Bolívar (Buenos Aires),RMA14
+,SAAP,Paraná,Entre Ríos,"-31.78997086428256, -60.47964911855506",No cubierto,No cubierto
+,SAAR,Rosario,Santa Fe,"-32.914544234052116, -60.78703055921453",No cubierto,No cubierto
+,SAAV,Sauce Viejo,Santa Fe,"-31.70817683702158, -60.809968427275074",No cubierto,No cubierto
+,SABE,Aeroparque,Buenos Aires,"-34.55905017971944, -58.41572131927151",Ezeiza (Buenos Aires),RMA2
+,SADJ,Moreno,Buenos Aires,"-34.55742345397011, -58.79066411541311",Ezeiza (Buenos Aires),RMA2
+,SADL,La Plata,Buenos Aires,"-34.96545023711298, -57.89181035610575",Ezeiza (Buenos Aires),RMA2
+,SADM,Morón,Buenos Aires,"-34.66677882764704, -58.64027990259053",Ezeiza (Buenos Aires),RMA2
+,SADF,San Fernando,Buenos Aires,"-34.45330760306481, -58.589485729019195",Ezeiza (Buenos Aires),RMA2
+,SADP,Palomar,Buenos Aires,"-34.60674670522508, -58.60313266476997",Ezeiza (Buenos Aires),RMA2
+,SAEZ,Ezeiza,Buenos Aires,"-34.81646126465654, -58.53725313279554",Ezeiza (Buenos Aires),RMA2
+,SAZB,Bahía Blanca,Buenos Aires,"-38.71969331622973, -62.162618050475",Bahía Blanca (Buenos Aires),RMA10
+,SAZG,General Pico,La Pampa,"-35.68945005288387, -63.76120418953713",No cubierto,No cubierto
+,SAZM,Mar del Plata,Buenos Aires,"-37.93217317835549, -57.57719549252504",Mar del Plata (Buenos Aires),RMA6
+,SAZN,Neuquén,Neuquén,"-38.949256280600636, -68.14261409545301",Neuquén (Neuquén),RMA7
+,SAZR,Santa Rosa,La Pampa,"-36.591910568692136, -64.27664015825484",No cubierto,No cubierto
+,SAZS,San Carlos de Bariloche,Río Negro,"-41.148931909316886, -71.16370641569678",No cubierto,No cubierto
+,SAZT,Tandil,Buenos Aires,"-37.24160109550235, -59.22942544493911",Mar del Plata (Buenos Aires),RMA6
+,SAZY,San Martín de Los Andes,Neuquén,"-40.07788030444412, -71.14577276766666",No cubierto,No cubierto
+Comodoro Rivadavia,SAVC,Comodoro Rivadavia,Chubut,"-45.785489524674986, -67.46872567281923",No cubierto,No cubierto
+,SAVE,Esquel,Chubut,"-42.90755902644762, -71.14321920568975",No cubierto,No cubierto
+,SAVT,Trelew,Chubut,"-43.212724241997535, -65.27858613088414",No cubierto,No cubierto
+,SAVV,Viedma,Río Negro,"-40.8653545950179, -62.9980280046119",Las Grutas (Río Negro),RMA12
+,SAVY,Puerto Madryn,Chubut,"-42.75740241161857, -65.0991020665222",Las Grutas (Río Negro),RMA12
+,SAWC,El Calafate,Santa Cruz,"-50.28030506188538, -72.05460149429238",No cubierto,No cubierto
+,SAWE,Río Grande,Tierra del Fuego,"-53.77779420489957, -67.7540960476861",Río Grande (Tierra del Fuego),RMA9
+,SAWH,Ushuaia,Tierra del Fuego,"-54.84095855689479, -68.31137450139933",Río Grande (Tierra del Fuego),RMA9
+,SAWG,Río Gallegos,Santa Cruz,"-51.61179962831598, -69.30659079722672",No cubierto,No cubierto
