@@ -269,13 +269,13 @@ def componer_con_fondo(radar: str, img_radar: Image.Image, etiqueta_art: str) ->
 
     nombre_radar = NOMBRES_RADARES.get(radar, "")
     titulo_radar = f"{radar} - {nombre_radar}" if nombre_radar else radar
-    return agregar_encabezado(compuesta, f"SINARAME {titulo_radar} | {etiqueta_art} ART")
+    return agregar_encabezado(compuesta, f"{titulo_radar} | {etiqueta_art} ART")
 
 
 def formatear_ts_art(ts: str) -> str:
     try:
         dt = datetime.strptime(ts, "%Y%m%d%H%M%S")
-        return dt.strftime("%Y-%m-%d %H:%M")
+        return dt.strftime("%d/%m/%Y %H:%M")
     except ValueError:
         return ts
 
