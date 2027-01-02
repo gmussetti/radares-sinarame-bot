@@ -57,3 +57,8 @@ jobs:
             git pull --autostash --rebase origin main
             git push
           fi
+
+            git commit -m "Actualizar estado ACP y GIFs en docs [skip ci]"
+            git pull --autostash --rebase origin main
+            git push
+          fi
