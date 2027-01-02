@@ -5,148 +5,97 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Radares SINARAME" />
-  <link rel="icon" type="image/png" href="logo.png" />
+  <meta name="theme-color" content="#0b1628" />
+  <title>Radares SINARAME — ACP</title>
+  <link rel="icon" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
-  <title>Radares SINARAME Bot</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --bg: #0b1628;
+      --card: #13233d;
+      --border: #253b5e;
+      --text: #eef4ff;
+      --muted: #9fb3d1;
       --accent: #38bdf8;
-      --badge: #f59e0b;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
-      max-width: 720px;
-      margin: 0 auto;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
     }
     header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
       display: flex;
-      justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 18px;
-      padding-bottom: 12px;
+      padding: 12px 16px;
+      background: rgba(11, 22, 40, 0.94);
+      backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-    .brand img {
-      width: 46px;
-      height: 46px;
-      border-radius: 50%;
+    header img {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
       object-fit: cover;
-      border: 1px solid var(--border);
-      background: #020617;
-      flex-shrink: 0;
     }
-    header h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.01em; }
-    header span { font-size: 0.78rem; color: var(--muted); }
-    button.refresh {
-      background: #1e293b;
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 9px 14px;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      flex-shrink: 0;
+    h1 { margin: 0; font-size: 1rem; }
+    .sub { font-size: 0.78rem; color: var(--muted); }
+    main {
+      max-width: 680px;
+      margin: 16px auto 0;
+      padding: 0 14px;
+      display: grid;
+      gap: 14px;
     }
-    .grid { display: flex; flex-direction: column; gap: 16px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
       overflow: hidden;
     }
-    .card-header {
-      padding: 12px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
+    .card img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #070e1a;
     }
-    .radar-title { font-size: 1rem; font-weight: 700; }
-    .badge {
-      background: rgba(245, 158, 11, 0.16);
-      color: var(--badge);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-    .meta {
-      padding: 0 14px 12px;
-      font-size: 0.84rem;
-      color: var(--muted);
-      line-height: 1.45;
+    .card-body { padding: 12px 14px; }
+    .caption {
       white-space: pre-line;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      margin-bottom: 12px;
     }
-    .gif-wrap {
-      background: #020617;
-      display: flex;
-      justify-content: center;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-    }
-    .gif-wrap img { width: 100%; height: auto; display: block; }
     .actions {
-      display: grid;
-      grid-template-columns: 1.3fr 1fr 1fr;
+      display: flex;
       gap: 8px;
-      padding: 12px 14px;
     }
-    .btn {
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      gap: 6px;
-      padding: 10px 10px;
+    button {
+      flex: 1;
+      padding: 10px 12px;
       border-radius: 10px;
-      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      background: #1c3358;
+      color: var(--text);
       font-weight: 600;
-      text-decoration: none;
-      border: none;
       cursor: pointer;
     }
-    .btn-primary { background: var(--accent); color: #0f172a; }
-    .btn-secondary { background: #334155; color: var(--text); }
-    .toast {
-      position: fixed;
-      bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-      left: 50%;
-      transform: translateX(-50%);
-      background: #020617;
-      color: var(--text);
-      border: 1px solid var(--accent);
-      padding: 9px 14px;
-      border-radius: 10px;
-      font-size: 0.84rem;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
+    button.primary {
+      background: var(--accent);
+      color: #061224;
+      border-color: transparent;
     }
-    .toast.show { opacity: 1; }
     .empty {
       text-align: center;
-      padding: 40px 20px;
       color: var(--muted);
-      background: var(--card);
+      padding: 36px 16px;
       border: 1px dashed var(--border);
       border-radius: 14px;
     }
@@ -154,152 +103,133 @@
 </head>
 <body>
   <header>
-    <div class="brand">
-      <img src="logo.png" alt="Radares SINARAME Bot" />
-      <div>
-        <h1>Radares SINARAME Bot</h1>
-        <span id="ultima-act">Cargando...</span>
-      </div>
+    <img src="logo.png" alt="Logo" />
+    <div>
+      <h1>Radares SINARAME — ACP</h1>
+      <div class="sub" id="actualizado">Cargando...</div>
     </div>
-    <button class="refresh" onclick="cargarGifs()">Actualizar</button>
   </header>
 
-  <main id="contenedor" class="grid">
-    <div class="empty">Cargando últimos GIFs...</div>
-  </main>
-
-  <div id="toast" class="toast"></div>
+  <main id="lista"></main>
 
   <script>
-    const ITEMS = new Map();
+    const RETENCION_MS = 24 * 60 * 60 * 1000;
 
-    function mostrarToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 2200);
+    function obtenerTextoCompartir(item) {
+      return item.caption_compartir || item.caption || "";
     }
 
-    function armarCaption(item) {
-      if (item.caption) return item.caption;
-      const lineas = [];
-      if (item.titulo) lineas.push(`ACP: ${item.titulo}`);
-      if (item.aeropuertos) lineas.push(`Aeropuertos: ${item.aeropuertos}`);
-      if (item.radar_label) lineas.push(`Radar: ${item.radar_label}`);
-      if (item.emision) lineas.push(`Emisión: ${item.emision}`);
-      if (item.validez) lineas.push(`Validez: ${item.validez}`);
-      return lineas.join("\n");
-    }
-
-    async function copiarTexto(id) {
-      const item = ITEMS.get(id);
-      if (!item) return;
-      const texto = armarCaption(item);
+    async function copiarTexto(texto, btn) {
       try {
         await navigator.clipboard.writeText(texto);
-        mostrarToast("Mensaje copiado");
       } catch {
-        mostrarToast("No se pudo copiar");
+        const ta = document.createElement("textarea");
+        ta.value = texto;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      if (btn) {
+        const prev = btn.textContent;
+        btn.textContent = "Copiado";
+        setTimeout(() => { btn.textContent = prev; }, 1600);
       }
     }
 
-    async function compartirGif(id, url) {
-      const item = ITEMS.get(id);
-      if (!item) return;
-      const texto = armarCaption(item);
-      try {
-        const resp = await fetch(url);
-        const blob = await resp.blob();
-        const file = new File([blob], item.archivo, { type: "image/gif" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            text: texto,
-          });
-          return;
-        }
-      } catch (err) {
-        if (err.name === "AbortError") return;
-      }
+    async function compartirAlerta(item, btn) {
+      const texto = obtenerTextoCompartir(item);
+      const urlGif = new URL(item.archivo, window.location.href).href;
+
       if (navigator.share) {
         try {
-          await navigator.share({ text: texto, url });
+          const resp = await fetch(urlGif);
+          const blob = await resp.blob();
+          const file = new File([blob], item.archivo.split("/").pop() || "radar.gif", {
+            type: blob.type || "image/gif",
+          });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], text: texto });
+            return;
+          }
+          await navigator.share({ text: texto });
           return;
         } catch (err) {
-          if (err.name === "AbortError") return;
+          if (err && err.name === "AbortError") return;
         }
       }
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = item.archivo;
-      a.click();
+      await copiarTexto(texto, btn);
     }
 
-    function timestampItem(item) {
-      if (!item.publicado_utc) return null;
-      const t = Date.parse(item.publicado_utc);
-      return Number.isNaN(t) ? null : t;
+    function render(data) {
+      const sub = document.getElementById("actualizado");
+      const lista = document.getElementById("lista");
+      sub.textContent = data.actualizado_art ? `Actualizado: ${data.actualizado_art}` : "Sin fecha";
+
+      const ahora = Date.now();
+      const items = (data.items || [])
+        .filter((item) => {
+          const t = Date.parse(item.publicado_utc || "");
+          return Number.isNaN(t) ? true : (ahora - t) <= RETENCION_MS;
+        })
+        .sort((a, b) => Date.parse(b.publicado_utc || 0) - Date.parse(a.publicado_utc || 0))
+        .slice(0, 12);
+
+      lista.innerHTML = "";
+      if (!items.length) {
+        lista.innerHTML = '<div class="empty">No hay avisos vigentes en las últimas 24 horas.</div>';
+        return;
+      }
+
+      for (const item of items) {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const img = document.createElement("img");
+        img.src = item.archivo;
+        img.alt = item.radar || "Radar SINARAME";
+        img.loading = "lazy";
+
+        const body = document.createElement("div");
+        body.className = "card-body";
+
+        const cap = document.createElement("div");
+        cap.className = "caption";
+        cap.textContent = obtenerTextoCompartir(item);
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const btnShare = document.createElement("button");
+        btnShare.className = "primary";
+        btnShare.textContent = "Compartir";
+        btnShare.addEventListener("click", () => compartirAlerta(item, btnShare));
+
+        const btnCopy = document.createElement("button");
+        btnCopy.textContent = "Copiar texto";
+        btnCopy.addEventListener("click", () => copiarTexto(obtenerTextoCompartir(item), btnCopy));
+
+        actions.append(btnShare, btnCopy);
+        body.append(cap, actions);
+        card.append(img, body);
+        lista.append(card);
+      }
     }
 
-    async function cargarGifs() {
-      const cont = document.getElementById("contenedor");
-      const act = document.getElementById("ultima-act");
-      ITEMS.clear();
+    async function cargar() {
       try {
-        const resp = await fetch("index.json?t=" + Date.now());
-        if (!resp.ok) throw new Error("Sin index.json todavía");
+        const resp = await fetch(`index.json?v=${Date.now()}`, { cache: "no-store" });
         const data = await resp.json();
-        act.textContent = data.actualizado_art
-          ? `Actualizado: ${data.actualizado_art}`
-          : "Sin actualizaciones recientes";
-
-        const ahora = Date.now();
-        const vigentes = (data.items || [])
-          .map((item, idx) => ({ item, idx, ts: timestampItem(item) }))
-          .filter(({ ts }) => ts === null || (ahora - ts) < 24 * 3600 * 1000)
-          .sort((a, b) => {
-            if (a.ts !== null && b.ts !== null) return b.ts - a.ts;
-            if (a.ts !== null) return -1;
-            if (b.ts !== null) return 1;
-            return a.idx - b.idx;
-          })
-          .map(({ item }) => item);
-
-        if (vigentes.length === 0) {
-          cont.innerHTML = `<div class="empty">No hay GIFs vigentes (se eliminan a las 24 h).</div>`;
-          return;
-        }
-
-        cont.innerHTML = vigentes.map((item, idx) => {
-          const id = `item_${idx}`;
-          ITEMS.set(id, item);
-          const url = `${item.archivo}?t=${Date.now()}`;
-          const textoVisible = armarCaption(item);
-          return `
-            <article class="card">
-              <div class="card-header">
-                <div class="radar-title">${item.radar_label || item.archivo}</div>
-                <span class="badge">${item.tipo || "ACP"}</span>
-              </div>
-              <div class="meta">${textoVisible}</div>
-              <div class="gif-wrap">
-                <img src="${url}" alt="${item.radar_label || item.archivo}" loading="lazy" />
-              </div>
-              <div class="actions">
-                <button class="btn btn-primary" onclick="compartirGif('${id}', '${url}')">Compartir</button>
-                <button class="btn btn-secondary" onclick="copiarTexto('${id}')">Copiar texto</button>
-                <a class="btn btn-secondary" href="${url}" download="${item.archivo}">GIF</a>
-              </div>
-            </article>
-          `;
-        }).join("");
+        render(data);
       } catch {
-        act.textContent = "Sin datos";
-        cont.innerHTML = `<div class="empty">Todavía no se publicó ningún GIF en <code>docs/index.json</code>.</div>`;
+        document.getElementById("lista").innerHTML =
+          '<div class="empty">No se pudo cargar index.json.</div>';
       }
     }
 
-    cargarGifs();
+    cargar();
   </script>
 </body>
 </html>
