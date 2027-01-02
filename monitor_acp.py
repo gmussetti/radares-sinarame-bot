@@ -23,6 +23,7 @@ TZ_SINARAME = ZoneInfo("America/Argentina/Buenos_Aires")
 
 # 2. Archivos de entrada, fondos, memoria y salida
 AEROPUERTOS_CSV = Path("radares_aeropuerto.csv")
+RADARES_SMN_CSV = Path("radares_smn.csv")
 FONDOS_DIR = Path("fondos")
 ESTADO_FILE = Path("estado_acp.json")
 SALIDA_DIR = Path("salida_gifs")
@@ -34,6 +35,33 @@ HEADERS = {
 
 # Radares no-RMA (INTA) presentes en la planilla: se prueban en /cache/ sin cortar el flujo
 RADARES_NO_RMA = {"ANG", "PAR", "PER"}
+
+NOMBRES_RADARES_FALLBACK = {
+    "RMA1": "Córdoba (Córdoba)",
+    "RMA2": "Ezeiza (Buenos Aires)",
+    "RMA3": "Las Lomitas (Formosa)",
+    "RMA4": "Resistencia (Chaco)",
+    "RMA5": "Bernardo de Irigoyen (Misiones)",
+    "RMA6": "Mar del Plata (Buenos Aires)",
+    "RMA7": "Neuquén (Neuquén)",
+    "RMA8": "Mercedes (Corrientes)",
+    "RMA9": "Río Grande (Tierra del Fuego)",
+    "RMA10": "Bahía Blanca (Buenos Aires)",
+    "RMA11": "Termas de Río Hondo (Santiago del Estero)",
+    "RMA12": "Las Grutas (Río Negro)",
+    "RMA13": "Ituzaingó (Corrientes)",
+    "RMA14": "Bolívar (Buenos Aires)",
+    "RMA15": "Patquía (La Rioja)",
+    "RMA16": "Villa Reynolds (San Luis)",
+    "RMA17": "Alejandro Roca (Córdoba)",
+    "RMA18": "Santa Isabel (La Pampa)",
+    "RMA19": "Santa Rosa (Mendoza)",
+    "RMA20": "Las Lajitas (Salta)",
+    "RMA21": "Tostado (Santa Fe)",
+    "ANG": "Anguil (La Pampa)",
+    "PAR": "Paraná (Entre Ríos)",
+    "PER": "Pergamino (Buenos Aires)",
+}
 
 # Filtro de ruido (ajustable por entorno si necesitás más o menos limpieza)
 FILTRAR_RUIDO = os.getenv("FILTRAR_RUIDO", "true").strip().lower() == "true"
@@ -63,6 +91,38 @@ def normalizar_radar_sinarame(codigo: str) -> str | None:
     if limpio.endswith("_240"):
         limpio = limpio[:-4]
     return limpio
+
+
+def cargar_nombres_radares(ruta: Path = RADARES_SMN_CSV) -> dict[str, str]:
+    nombres = dict(NOMBRES_RADARES_FALLBACK)
+    if not ruta.exists():
+        return nombres
+
+    try:
+        df = pd.read_csv(ruta)
+    except Exception:
+        return nombres
+
+    col_radar = next(
+        (c for c in ("Radar", "radar", "NOMBRE", "Nombre") if c in df.columns),
+        None,
+    )
+    col_cod = next(
+        (c for c in ("Código", "Codigo", "CODIGO", "codigo") if c in df.columns),
+        None,
+    )
+    if not col_radar or not col_cod:
+        return nombres
+
+    for _, fila in df.iterrows():
+        cod = normalizar_radar_sinarame(str(fila[col_cod] or ""))
+        nombre = str(fila[col_radar] or "").strip()
+        if cod and nombre:
+            nombres[cod] = nombre
+    return nombres
+
+
+NOMBRES_RADARES = cargar_nombres_radares()
 
 
 def cargar_aeropuertos(ruta: Path = AEROPUERTOS_CSV) -> list[dict]:
@@ -164,7 +224,7 @@ def limpiar_ruido_radar(img_radar: Image.Image) -> Image.Image:
     return Image.fromarray(arr, mode="RGBA")
 
 
-def cargar_fuente(tamano: int = 16) -> ImageFont.ImageFont:
+def cargar_fuente(tamano: int = 15) -> ImageFont.ImageFont:
     candidatos = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "C:/Windows/Fonts/arialbd.ttf",
@@ -179,14 +239,18 @@ def cargar_fuente(tamano: int = 16) -> ImageFont.ImageFont:
 
 
 def agregar_encabezado(img: Image.Image, texto: str) -> Image.Image:
-    out = img.convert("RGBA")
-    ancho, alto = out.size
-    alto_barra = 34
-    draw = ImageDraw.Draw(out)
-    draw.rectangle([0, 0, ancho, alto_barra], fill=(15, 23, 42, 235))
+    base = img.convert("RGBA")
+    ancho, alto = base.size
+    alto_barra = 36
+
+    # Se expande el lienzo hacia arriba para que la barra NO tape el radar
+    lienzo = Image.new("RGBA", (ancho, alto + alto_barra), (15, 23, 42, 255))
+    lienzo.paste(base, (0, alto_barra))
+
+    draw = ImageDraw.Draw(lienzo)
     font = cargar_fuente(15)
-    draw.text((10, 8), texto, fill=(255, 255, 255, 255), font=font)
-    return out
+    draw.text((10, 9), texto, fill=(255, 255, 255, 255), font=font)
+    return lienzo
 
 
 def componer_con_fondo(radar: str, img_radar: Image.Image, etiqueta_art: str) -> Image.Image:
@@ -203,7 +267,9 @@ def componer_con_fondo(radar: str, img_radar: Image.Image, etiqueta_art: str) ->
     else:
         compuesta = radar_limpio
 
-    return agregar_encabezado(compuesta, f"SINARAME {radar} | {etiqueta_art} ART")
+    nombre_radar = NOMBRES_RADARES.get(radar, "")
+    titulo_radar = f"{radar} - {nombre_radar}" if nombre_radar else radar
+    return agregar_encabezado(compuesta, f"SINARAME {titulo_radar} | {etiqueta_art} ART")
 
 
 def formatear_ts_art(ts: str) -> str:
@@ -290,7 +356,9 @@ def main() -> None:
         ok, detalle = generar_gif_sinarame(radar_prueba, archivo_gif)
         print(f"[TEST] {radar_prueba}: {'OK' if ok else 'OMITIDO'} ({detalle})")
         if ok:
-            caption = f"PRUEBA SINARAME\nRadar: {radar_prueba}\n{detalle}"
+            nombre = NOMBRES_RADARES.get(radar_prueba, "")
+            etiqueta = f"{radar_prueba} - {nombre}" if nombre else radar_prueba
+            caption = f"PRUEBA SINARAME\nRadar: {etiqueta}\n{detalle}"
             enviar_gif_telegram(archivo_gif, caption)
         return
 
@@ -337,10 +405,12 @@ def main() -> None:
             ok, detalle = generar_gif_sinarame(rad, archivo_gif)
             print(f" - {rad}: {'OK' if ok else 'OMITIDO'} ({detalle})")
             if ok:
+                nombre = NOMBRES_RADARES.get(rad, "")
+                etiqueta = f"{rad} - {nombre}" if nombre else rad
                 caption = (
                     f"ACP: {aviso['titulo'] or acp_id}\n"
                     f"Aeropuertos: {ads_texto}\n"
-                    f"Radar: {rad}\n"
+                    f"Radar: {etiqueta}\n"
                     f"{detalle}"
                 )
                 enviado = enviar_gif_telegram(archivo_gif, caption)
