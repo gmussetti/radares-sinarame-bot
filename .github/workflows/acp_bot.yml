@@ -1,4 +1,4 @@
-name: SINARAME Bot
+name: Monitor SINARAME
 
 on:
   schedule:
@@ -6,49 +6,54 @@ on:
   workflow_dispatch:
     inputs:
       force_test:
-        description: "Forzar envío de prueba sin ACP (true/false)"
+        description: "Forzar envío de prueba manual (true/false)"
         required: false
         default: "false"
+        type: string
       test_radar:
-        description: "Radar para prueba (ej. RMA7 para Neuquén)"
+        description: "Código de radar para prueba (ej. RMA2, RMA7)"
         required: false
-        default: "RMA7"
+        default: "RMA2"
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  run-bot:
+  monitor-acp:
     runs-on: ubuntu-latest
+
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Instalar dependencias
-        run: pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pandas requests pillow shapely
 
-      - name: Ejecutar monitor ACP SINARAME
+      - name: Ejecutar monitor ACP
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FORCE_TEST: ${{ inputs.force_test }}
-          TEST_RADAR: ${{ inputs.test_radar }}
+          FORCE_TEST: ${{ inputs.force_test || 'false' }}
+          TEST_RADAR: ${{ inputs.test_radar || 'RMA2' }}
         run: python monitor_acp.py
 
-      - name: Guardar estado_acp.json si cambió
+      - name: Guardar estado y publicar en docs
         run: |
-          if [ -n "$(git status --porcelain estado_acp.json)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add estado_acp.json
-            git commit -m "Actualiza estado_acp.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add estado_acp.json docs/
+          if ! git diff --staged --quiet; then
+            git commit -m "Actualizar estado ACP y GIFs en docs [skip ci]"
+            git pull --autostash --rebase origin main
             git push
-          else
-            echo "Sin cambios en estado_acp.json"
           fi
-
