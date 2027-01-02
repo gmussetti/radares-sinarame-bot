@@ -15,5 +15,25 @@
         "telegram_enviado": true
       }
     ]
+  },
+  "http://www3.smn.gov.ar/?mod=pron&id=55": {
+    "detectado_utc": "2027-01-02T17:06:55.239899+00:00",
+    "aeropuertos": [
+      "SAVT",
+      "SAVY"
+    ],
+    "radares": [
+      "RMA12"
+    ],
+    "gifs": [
+      {
+        "radar": "RMA12",
+        "aeropuertos": [
+          "SAVY"
+        ],
+        "archivo": "salida_gifs/RMA12_20270102_1706Z.gif",
+        "telegram_enviado": true
+      }
+    ]
   }
 }

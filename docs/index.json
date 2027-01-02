@@ -1,6 +1,17 @@
 {
-  "actualizado_art": "02/01/2027 13:10 ART",
+  "actualizado_art": "02/01/2027 14:06 ART",
   "items": [
+    {
+      "archivo": "RMA12_20270102_1706Z.gif",
+      "radar_label": "RMA12 - Las Grutas (Río Negro)",
+      "tipo": "ACP",
+      "titulo": "Aviso Meteorológico a muy Corto Plazo N° 15 del 02-01-2027 a las 14:01 HOA.",
+      "aeropuertos": "SAVY (Puerto Madryn)",
+      "emision": null,
+      "validez": null,
+      "caption": "ACP: Aviso Meteorológico a muy Corto Plazo N° 15 del 02-01-2027 a las 14:01 HOA.\nAeropuertos: SAVY (Puerto Madryn)\nRadar: RMA12 - Las Grutas (Río Negro)",
+      "publicado_utc": "2027-01-02T17:06:55.239317+00:00"
+    },
     {
       "archivo": "TEST_RMA2_20270102_1610Z.gif",
       "radar_label": "RMA2 - Ezeiza (Buenos Aires)",
