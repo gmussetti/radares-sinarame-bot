@@ -93,6 +93,30 @@ def normalizar_radar_sinarame(codigo: str) -> str | None:
     return limpio
 
 
+def parsear_lat_lon(fila) -> tuple[float, float] | None:
+    col_coords = next(
+        (c for c in ("Coordenadas", "COORDENADAS", "coordenadas") if c in fila and pd.notna(fila[c])),
+        None,
+    )
+    if col_coords is not None:
+        raw = str(fila[col_coords]).strip()
+        if raw:
+            partes = [p.strip() for p in raw.split(",")]
+            if len(partes) == 2:
+                try:
+                    return float(partes[0]), float(partes[1])
+                except ValueError:
+                    return None
+
+    # Respaldo por si aún existe alguna columna separada
+    if "LATITUD" in fila and "LONGITUD" in fila:
+        try:
+            return float(fila["LATITUD"]), float(fila["LONGITUD"])
+        except (ValueError, TypeError):
+            return None
+    return None
+
+
 def cargar_nombres_radares(ruta: Path = RADARES_SMN_CSV) -> dict[str, str]:
     nombres = dict(NOMBRES_RADARES_FALLBACK)
     if not ruta.exists():
@@ -135,11 +159,10 @@ def cargar_aeropuertos(ruta: Path = AEROPUERTOS_CSV) -> list[dict]:
     aeropuertos = []
 
     for _, fila in df.iterrows():
-        try:
-            lat = float(fila["LATITUD"])
-            lon = float(fila["LONGITUD"])
-        except (KeyError, ValueError, TypeError):
+        coords = parsear_lat_lon(fila)
+        if coords is None:
             continue
+        lat, lon = coords
 
         radares = []
         for cod in str(fila.get(col_codigo, "")).split(","):
