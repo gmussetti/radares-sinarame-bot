@@ -7,9 +7,10 @@ from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import pandas as pd
 import requests
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from shapely.geometry import Point, Polygon
 
 # 1. Fuentes de ACP (SMN) y caché de imágenes (SINARAME en hora ART)
@@ -33,6 +34,10 @@ HEADERS = {
 
 # Radares no-RMA (INTA) presentes en la planilla: se prueban en /cache/ sin cortar el flujo
 RADARES_NO_RMA = {"ANG", "PAR", "PER"}
+
+# Filtro de ruido (ajustable por entorno si necesitás más o menos limpieza)
+FILTRAR_RUIDO = os.getenv("FILTRAR_RUIDO", "true").strip().lower() == "true"
+MORFOLOGIA_RUIDO = os.getenv("MORFOLOGIA_RUIDO", "true").strip().lower() == "true"
 
 
 def cargar_estado() -> dict:
@@ -130,18 +135,83 @@ def extraer_poligonos_acp(xml_texto: str) -> list[dict]:
     return avisos
 
 
-def componer_con_fondo(radar: str, img_radar: Image.Image) -> Image.Image:
-    radar_rgba = img_radar.convert("RGBA")
+def limpiar_ruido_radar(img_radar: Image.Image) -> Image.Image:
+    if not FILTRAR_RUIDO:
+        return img_radar.convert("RGBA")
+
+    rgba = img_radar.convert("RGBA")
+    arr = np.array(rgba, dtype=np.uint8)
+    r = arr[:, :, 0]
+    g = arr[:, :, 1]
+    b = arr[:, :, 2]
+    a = arr[:, :, 3]
+
+    # Oculta ecos débiles / clutter de baja reflectividad (celestes y grises claros)
+    es_debil = (a > 0) & (r < 65) & (g < 145) & (b > 115)
+    es_gris_suave = (
+        (a > 0)
+        & (np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b) < 22)
+        & (r > 130)
+    )
+    a = np.where(es_debil | es_gris_suave, 0, a)
+
+    if MORFOLOGIA_RUIDO:
+        mask = Image.fromarray(a, mode="L")
+        mask_limpia = mask.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
+        a = np.array(mask_limpia, dtype=np.uint8)
+
+    arr[:, :, 3] = a
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def cargar_fuente(tamano: int = 16) -> ImageFont.ImageFont:
+    candidatos = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+    ]
+    for ruta in candidatos:
+        if Path(ruta).exists():
+            try:
+                return ImageFont.truetype(ruta, tamano)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def agregar_encabezado(img: Image.Image, texto: str) -> Image.Image:
+    out = img.convert("RGBA")
+    ancho, alto = out.size
+    alto_barra = 34
+    draw = ImageDraw.Draw(out)
+    draw.rectangle([0, 0, ancho, alto_barra], fill=(15, 23, 42, 235))
+    font = cargar_fuente(15)
+    draw.text((10, 8), texto, fill=(255, 255, 255, 255), font=font)
+    return out
+
+
+def componer_con_fondo(radar: str, img_radar: Image.Image, etiqueta_art: str) -> Image.Image:
+    radar_limpio = limpiar_ruido_radar(img_radar)
     fondo_path = FONDOS_DIR / f"{radar}.png"
     if not fondo_path.exists():
         fondo_path = FONDOS_DIR / "default.png"
-    if not fondo_path.exists():
-        return radar_rgba
 
-    fondo = Image.open(fondo_path).convert("RGBA")
-    if fondo.size != radar_rgba.size:
-        fondo = fondo.resize(radar_rgba.size, Image.Resampling.BILINEAR)
-    return Image.alpha_composite(fondo, radar_rgba)
+    if fondo_path.exists():
+        fondo = Image.open(fondo_path).convert("RGBA")
+        if fondo.size != radar_limpio.size:
+            fondo = fondo.resize(radar_limpio.size, Image.Resampling.LANCZOS)
+        compuesta = Image.alpha_composite(fondo, radar_limpio)
+    else:
+        compuesta = radar_limpio
+
+    return agregar_encabezado(compuesta, f"SINARAME {radar} | {etiqueta_art} ART")
+
+
+def formatear_ts_art(ts: str) -> str:
+    try:
+        dt = datetime.strptime(ts, "%Y%m%d%H%M%S")
+        return dt.strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return ts
 
 
 def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -> tuple[bool, str]:
@@ -150,14 +220,15 @@ def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -
 
     cuadros = []
     for paso in range(18):  # Hasta 3 horas hacia atrás en cortes de 10 minutos (ART)
-        ts = (ahora_art - timedelta(minutes=10 * paso)).strftime("%Y%m%d%H%M%S")
+        dt_cuadro = ahora_art - timedelta(minutes=10 * paso)
+        ts = dt_cuadro.strftime("%Y%m%d%H%M%S")
         url = f"{SINARAME_CACHE_BASE}/{radar}/{ts}.png"
         try:
             resp = requests.get(url, headers=HEADERS, timeout=10)
             if resp.status_code == 200 and resp.headers.get("content-type", "").startswith("image"):
                 img_raw = Image.open(BytesIO(resp.content))
                 if img_raw.size[0] > 50 and img_raw.size[1] > 50:
-                    img = componer_con_fondo(radar, img_raw)
+                    img = componer_con_fondo(radar, img_raw, formatear_ts_art(ts))
                     cuadros.append((ts, img))
         except requests.RequestException:
             continue
@@ -170,15 +241,16 @@ def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -
         return False, f"sin cuadros suficientes{nota}"
 
     cuadros.sort(key=lambda x: x[0])
-    imagenes = [c[1] for c in cuadros]
+    imagenes = [c[1].convert("P", palette=Image.Palette.ADAPTIVE, colors=256) for c in cuadros]
     imagenes[0].save(
         destino,
         save_all=True,
         append_images=imagenes[1:],
         duration=600,
         loop=0,
+        disposal=2,
     )
-    return True, f"{cuadros[0][0]} ART -> {cuadros[-1][0]} ART ({len(cuadros)} cuadros)"
+    return True, f"{formatear_ts_art(cuadros[0][0])} ART -> {formatear_ts_art(cuadros[-1][0])} ART ({len(cuadros)} cuadros)"
 
 
 def enviar_gif_telegram(archivo_gif: Path, caption: str) -> bool:
@@ -213,7 +285,7 @@ def main() -> None:
 
     # Modo de prueba manual para verificar GIF + Telegram sin depender de ACP activos
     if os.getenv("FORCE_TEST", "").strip().lower() == "true":
-        radar_prueba = os.getenv("TEST_RADAR", "RMA2").strip().upper()
+        radar_prueba = os.getenv("TEST_RADAR", "RMA7").strip().upper()
         archivo_gif = SALIDA_DIR / f"TEST_{radar_prueba}_{corrida_utc}.gif"
         ok, detalle = generar_gif_sinarame(radar_prueba, archivo_gif)
         print(f"[TEST] {radar_prueba}: {'OK' if ok else 'OMITIDO'} ({detalle})")
@@ -301,4 +373,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
