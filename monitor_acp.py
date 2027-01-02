@@ -66,10 +66,11 @@ NOMBRES_RADARES_FALLBACK = {
     "PER": "Pergamino (Buenos Aires)",
 }
 
-# Filtro de ruido (ajustable por entorno si necesitás más o menos limpieza)
+# Filtro de ruido y retención (ajustables por entorno)
 FILTRAR_RUIDO = os.getenv("FILTRAR_RUIDO", "true").strip().lower() == "true"
 MORFOLOGIA_RUIDO = os.getenv("MORFOLOGIA_RUIDO", "true").strip().lower() == "true"
 RETENCION_ESTADO_HORAS = int(os.getenv("RETENCION_ESTADO_HORAS", "48"))
+HORAS_RETENCION_DOCS = int(os.getenv("HORAS_RETENCION_DOCS", "24"))
 MAX_ITEMS_DOCS = int(os.getenv("MAX_ITEMS_DOCS", "12"))
 
 
@@ -176,19 +177,58 @@ def publicar_en_docs(archivo_gif: Path, item: dict, max_items: int = MAX_ITEMS_D
         except json.JSONDecodeError:
             pass
 
+    ahora_utc = datetime.now(timezone.utc)
+    limite_utc = ahora_utc - timedelta(hours=HORAS_RETENCION_DOCS)
+
+    item_completo = {
+        **item,
+        "publicado_utc": ahora_utc.isoformat(),
+    }
+
     items = [x for x in data.get("items", []) if x.get("archivo") != archivo_gif.name]
-    items.insert(0, item)
+    items.insert(0, item_completo)
 
-    # Limpiar archivos viejos que salgan del historial
-    for viejo in items[max_items:]:
-        ruta_vieja = DOCS_DIR / viejo.get("archivo", "")
-        if ruta_vieja.exists() and ruta_vieja.suffix.lower() == ".gif":
-            ruta_vieja.unlink(missing_ok=True)
+    vigentes = []
+    vencidos = []
+    for entry in items:
+        pub_iso = entry.get("publicado_utc")
+        es_vigente = True
+        if pub_iso:
+            try:
+                dt_pub = datetime.fromisoformat(pub_iso.replace("Z", "+00:00"))
+                if dt_pub.tzinfo is None:
+                    dt_pub = dt_pub.replace(tzinfo=timezone.utc)
+                if dt_pub < limite_utc:
+                    es_vigente = False
+            except ValueError:
+                es_vigente = True
+        if es_vigente:
+            vigentes.append(entry)
+        else:
+            vencidos.append(entry)
 
-    data["items"] = items[:max_items]
+    for extra in vigentes[max_items:]:
+        vencidos.append(extra)
+    vigentes = vigentes[:max_items]
+
+    archivos_vigentes = {x.get("archivo") for x in vigentes}
+    for viejo in vencidos:
+        nombre_viejo = viejo.get("archivo", "")
+        if nombre_viejo and nombre_viejo not in archivos_vigentes:
+            ruta_vieja = DOCS_DIR / nombre_viejo
+            if ruta_vieja.exists() and ruta_vieja.suffix.lower() == ".gif":
+                ruta_vieja.unlink(missing_ok=True)
+
+    # Borra cualquier .gif huérfano en docs/ con más de 24 h en disco
+    for ruta_gif in DOCS_DIR.glob("*.gif"):
+        edad = ahora_utc.timestamp() - ruta_gif.stat().st_mtime
+        if ruta_gif.name not in archivos_vigentes and edad >= HORAS_RETENCION_DOCS * 3600:
+            ruta_gif.unlink(missing_ok=True)
+
+    data["items"] = vigentes
     data["actualizado_art"] = datetime.now(TZ_SINARAME).strftime("%d/%m/%Y %H:%M ART")
     index_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f" - Publicado en docs/: {archivo_gif.name}")
+    print(f" - Publicado en docs/: {archivo_gif.name} (vigentes: {len(vigentes)})")
 
 
 def normalizar_radar_sinarame(codigo: str) -> str | None:
@@ -512,6 +552,7 @@ def main() -> None:
                 "tipo": "PRUEBA",
                 "titulo": "Prueba manual SINARAME",
                 "emision": datetime.now(TZ_SINARAME).strftime("%d/%m/%Y %H:%M ART"),
+                "caption": caption,
             })
         return
 
@@ -591,6 +632,7 @@ def main() -> None:
                     "aeropuertos": ads_rad_texto,
                     "emision": aviso.get("emision"),
                     "validez": aviso.get("validez"),
+                    "caption": caption,
                 })
                 gifs_creados.append({
                     "radar": rad,
