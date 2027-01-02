@@ -6,7 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Radares SINARAME" />
-  <title>Radares SINARAME | Monitor ACP</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <title>Radares SINARAME Bot</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -15,7 +17,6 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-hover: #0ea5e9;
       --badge: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31,17 +32,31 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
       margin-bottom: 18px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
     }
-    header h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand img {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: #020617;
+    }
+    header h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.01em; }
     header span { font-size: 0.78rem; color: var(--muted); }
     button.refresh {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 6px 12px;
+      padding: 7px 12px;
       border-radius: 8px;
       font-size: 0.85rem;
       cursor: pointer;
@@ -76,8 +91,8 @@
       font-size: 0.84rem;
       color: var(--muted);
       line-height: 1.45;
+      white-space: pre-line;
     }
-    .meta strong { color: var(--text); }
     .gif-wrap {
       background: #020617;
       display: flex;
@@ -88,8 +103,8 @@
     .gif-wrap img { width: 100%; height: auto; display: block; }
     .actions {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      grid-template-columns: 1.3fr 1fr 1fr;
+      gap: 8px;
       padding: 12px 14px;
     }
     .btn {
@@ -97,9 +112,9 @@
       justify-content: center;
       align-items: center;
       gap: 6px;
-      padding: 10px 12px;
+      padding: 10px 10px;
       border-radius: 10px;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       font-weight: 600;
       text-decoration: none;
       border: none;
@@ -107,6 +122,22 @@
     }
     .btn-primary { background: var(--accent); color: #0f172a; }
     .btn-secondary { background: #334155; color: var(--text); }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #020617;
+      color: var(--text);
+      border: 1px solid var(--accent);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
     .empty {
       text-align: center;
       padding: 40px 20px;
@@ -119,9 +150,12 @@
 </head>
 <body>
   <header>
-    <div>
-      <h1>Radares SINARAME</h1>
-      <span id="ultima-act">Cargando...</span>
+    <div class="brand">
+      <img src="logo.png" alt="Radares SINARAME Bot" />
+      <div>
+        <h1>Radares SINARAME Bot</h1>
+        <span id="ultima-act">Cargando...</span>
+      </div>
     </div>
     <button class="refresh" onclick="cargarGifs()">Actualizar</button>
   </header>
@@ -130,32 +164,77 @@
     <div class="empty">Cargando últimos GIFs...</div>
   </main>
 
+  <div id="toast" class="toast"></div>
+
   <script>
-    async function compartirGif(url, nombreArchivo) {
+    const ITEMS = new Map();
+
+    function mostrarToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function armarCaption(item) {
+      if (item.caption) return item.caption;
+      const lineas = [];
+      if (item.titulo) lineas.push(`ACP: ${item.titulo}`);
+      if (item.aeropuertos) lineas.push(`Aeropuertos: ${item.aeropuertos}`);
+      if (item.radar_label) lineas.push(`Radar: ${item.radar_label}`);
+      if (item.emision) lineas.push(`Emisión: ${item.emision}`);
+      if (item.validez) lineas.push(`Validez: ${item.validez}`);
+      return lineas.join("\n");
+    }
+
+    async function copiarTexto(id) {
+      const item = ITEMS.get(id);
+      if (!item) return;
+      const texto = armarCaption(item);
+      try {
+        await navigator.clipboard.writeText(texto);
+        mostrarToast("Mensaje copiado");
+      } catch {
+        mostrarToast("No se pudo copiar");
+      }
+    }
+
+    async function compartirGif(id, url) {
+      const item = ITEMS.get(id);
+      if (!item) return;
+      const texto = armarCaption(item);
       try {
         const resp = await fetch(url);
         const blob = await resp.blob();
-        const file = new File([blob], nombreArchivo, { type: "image/gif" });
+        const file = new File([blob], item.archivo, { type: "image/gif" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
             files: [file],
-            title: nombreArchivo,
+            text: texto,
           });
           return;
         }
       } catch (err) {
         if (err.name === "AbortError") return;
       }
-      // Respaldo: descarga directa si el navegador no soporta compartir archivos
+      if (navigator.share) {
+        try {
+          await navigator.share({ text: texto, url });
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
       const a = document.createElement("a");
       a.href = url;
-      a.download = nombreArchivo;
+      a.download = item.archivo;
       a.click();
     }
 
     async function cargarGifs() {
       const cont = document.getElementById("contenedor");
       const act = document.getElementById("ultima-act");
+      ITEMS.clear();
       try {
         const resp = await fetch("index.json?t=" + Date.now());
         if (!resp.ok) throw new Error("Sin index.json todavía");
@@ -164,36 +243,42 @@
           ? `Actualizado: ${data.actualizado_art}`
           : "Sin actualizaciones recientes";
 
-        if (!data.items || data.items.length === 0) {
-          cont.innerHTML = `<div class="empty">No hay GIFs publicados todavía.</div>`;
+        const ahora = Date.now();
+        const vigentes = (data.items || []).filter((item) => {
+          if (!item.publicado_utc) return true;
+          const t = Date.parse(item.publicado_utc);
+          return Number.isNaN(t) || (ahora - t) < 24 * 3600 * 1000;
+        });
+
+        if (vigentes.length === 0) {
+          cont.innerHTML = `<div class="empty">No hay GIFs vigentes (se eliminan a las 24 h).</div>`;
           return;
         }
 
-        cont.innerHTML = data.items.map((item) => {
+        cont.innerHTML = vigentes.map((item, idx) => {
+          const id = `item_${idx}`;
+          ITEMS.set(id, item);
           const url = `${item.archivo}?t=${Date.now()}`;
+          const textoVisible = armarCaption(item);
           return `
             <article class="card">
               <div class="card-header">
-                <div class="radar-title">${item.radar_label}</div>
+                <div class="radar-title">${item.radar_label || item.archivo}</div>
                 <span class="badge">${item.tipo || "ACP"}</span>
               </div>
-              <div class="meta">
-                ${item.titulo ? `<div><strong>Aviso:</strong> ${item.titulo}</div>` : ""}
-                ${item.aeropuertos ? `<div><strong>Aeropuertos:</strong> ${item.aeropuertos}</div>` : ""}
-                ${item.emision ? `<div><strong>Emisión:</strong> ${item.emision}</div>` : ""}
-                ${item.validez ? `<div><strong>Validez:</strong> ${item.validez}</div>` : ""}
-              </div>
+              <div class="meta">${textoVisible}</div>
               <div class="gif-wrap">
-                <img src="${url}" alt="${item.radar_label}" loading="lazy" />
+                <img src="${url}" alt="${item.radar_label || item.archivo}" loading="lazy" />
               </div>
               <div class="actions">
-                <button class="btn btn-primary" onclick="compartirGif('${url}', '${item.archivo}')">Compartir</button>
-                <a class="btn btn-secondary" href="${url}" download="${item.archivo}">Descargar</a>
+                <button class="btn btn-primary" onclick="compartirGif('${id}', '${url}')">Compartir</button>
+                <button class="btn btn-secondary" onclick="copiarTexto('${id}')">Copiar texto</button>
+                <a class="btn btn-secondary" href="${url}" download="${item.archivo}">GIF</a>
               </div>
             </article>
           `;
         }).join("");
-      } catch (e) {
+      } catch {
         act.textContent = "Sin datos";
         cont.innerHTML = `<div class="empty">Todavía no se publicó ningún GIF en <code>docs/index.json</code>.</div>`;
       }
