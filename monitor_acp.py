@@ -1,8 +1,10 @@
+import html
 import json
 import os
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -66,15 +68,89 @@ NOMBRES_RADARES_FALLBACK = {
 # Filtro de ruido (ajustable por entorno si necesitás más o menos limpieza)
 FILTRAR_RUIDO = os.getenv("FILTRAR_RUIDO", "true").strip().lower() == "true"
 MORFOLOGIA_RUIDO = os.getenv("MORFOLOGIA_RUIDO", "true").strip().lower() == "true"
+RETENCION_ESTADO_HORAS = int(os.getenv("RETENCION_ESTADO_HORAS", "48"))
+
+
+def limpiar_texto_acp(texto: str) -> str:
+    limpio = html.unescape(texto or "").strip()
+    if any(marca in limpio for marca in ("Ã", "Â", "\ufffd")):
+        for enc in ("latin-1", "cp1252"):
+            try:
+                reparado = limpio.encode(enc).decode("utf-8")
+                if reparado:
+                    limpio = reparado
+                    break
+            except UnicodeError:
+                continue
+    return " ".join(limpio.split())
+
+
+def formatear_hora_art(valor: str | None) -> str | None:
+    if not valor:
+        return None
+    raw = limpiar_texto_acp(valor)
+    if not raw:
+        return None
+
+    dt = None
+    try:
+        dt = parsedate_to_datetime(raw)
+    except (TypeError, ValueError):
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return raw
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(TZ_SINARAME).strftime("%d/%m/%Y %H:%M ART")
+
+
+def extraer_validez_texto(texto: str) -> str | None:
+    if not texto:
+        return None
+    plano = limpiar_texto_acp(re.sub(r"<[^>]+>", " ", texto))
+    patron = re.search(
+        r"(?:validez|vigencia|v[aá]lido\s+hasta|expira)[^\n:]*[:\-]?\s*([^\n.;]+)",
+        plano,
+        flags=re.IGNORECASE,
+    )
+    if patron:
+        return patron.group(1).strip()
+    return None
 
 
 def cargar_estado() -> dict:
     if not ESTADO_FILE.exists():
         return {}
     try:
-        return json.loads(ESTADO_FILE.read_text(encoding="utf-8"))
+        data = json.loads(ESTADO_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except json.JSONDecodeError:
         return {}
+
+
+def depurar_estado(estado: dict, horas_max: int = RETENCION_ESTADO_HORAS) -> dict:
+    if horas_max <= 0:
+        return estado
+    limite = datetime.now(timezone.utc) - timedelta(hours=horas_max)
+    filtrado = {}
+    for k, v in estado.items():
+        if not isinstance(v, dict):
+            continue
+        iso = v.get("detectado_utc")
+        if not iso:
+            filtrado[k] = v
+            continue
+        try:
+            dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            if dt >= limite:
+                filtrado[k] = v
+        except ValueError:
+            filtrado[k] = v
+    return filtrado
 
 
 def guardar_estado(estado: dict) -> None:
@@ -108,7 +184,6 @@ def parsear_lat_lon(fila) -> tuple[float, float] | None:
                 except ValueError:
                     return None
 
-    # Respaldo por si aún existe alguna columna separada
     if "LATITUD" in fila and "LONGITUD" in fila:
         try:
             return float(fila["LATITUD"]), float(fila["LONGITUD"])
@@ -181,6 +256,14 @@ def cargar_aeropuertos(ruta: Path = AEROPUERTOS_CSV) -> list[dict]:
     return aeropuertos
 
 
+def _buscar_texto_tag(item: ET.Element, nombres_locales: tuple[str, ...]) -> str:
+    for elem in item.iter():
+        tag_local = elem.tag.split("}")[-1].lower()
+        if tag_local in nombres_locales and (elem.text or "").strip():
+            return (elem.text or "").strip()
+    return ""
+
+
 def extraer_poligonos_acp(xml_texto: str) -> list[dict]:
     avisos = []
     try:
@@ -189,12 +272,21 @@ def extraer_poligonos_acp(xml_texto: str) -> list[dict]:
         return avisos
 
     for idx, item in enumerate(raiz.findall(".//item")):
-        titulo = (item.findtext("title") or "").strip()
+        titulo = limpiar_texto_acp(item.findtext("title") or "")
         enlace = (item.findtext("link") or "").strip()
         acp_id = (item.findtext("guid") or enlace or titulo or f"acp_{idx}").strip()
-        contenido = ET.tostring(item, encoding="unicode", method="xml")
+        contenido_xml = ET.tostring(item, encoding="unicode", method="xml")
 
-        pares = re.findall(r"(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)", contenido)
+        pub_raw = item.findtext("pubDate") or _buscar_texto_tag(item, ("sent", "updated", "pubdate"))
+        emision = formatear_hora_art(pub_raw)
+
+        exp_raw = _buscar_texto_tag(item, ("expires",))
+        validez = formatear_hora_art(exp_raw) if exp_raw else None
+        if not validez:
+            desc_raw = item.findtext("description") or _buscar_texto_tag(item, ("description", "summary"))
+            validez = extraer_validez_texto(desc_raw)
+
+        pares = re.findall(r"(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)", contenido_xml)
         vertices = []
         for a, b in pares:
             lat, lon = float(a), float(b)
@@ -210,6 +302,8 @@ def extraer_poligonos_acp(xml_texto: str) -> list[dict]:
                     avisos.append({
                         "id": acp_id,
                         "titulo": titulo,
+                        "emision": emision,
+                        "validez": validez,
                         "poligono": poligono,
                     })
             except Exception:
@@ -229,7 +323,6 @@ def limpiar_ruido_radar(img_radar: Image.Image) -> Image.Image:
     b = arr[:, :, 2]
     a = arr[:, :, 3]
 
-    # Oculta ecos débiles / clutter de baja reflectividad (celestes y grises claros)
     es_debil = (a > 0) & (r < 65) & (g < 145) & (b > 115)
     es_gris_suave = (
         (a > 0)
@@ -266,7 +359,6 @@ def agregar_encabezado(img: Image.Image, texto: str) -> Image.Image:
     ancho, alto = base.size
     alto_barra = 36
 
-    # Se expande el lienzo hacia arriba para que la barra NO tape el radar
     lienzo = Image.new("RGBA", (ancho, alto + alto_barra), (15, 23, 42, 255))
     lienzo.paste(base, (0, alto_barra))
 
@@ -308,7 +400,7 @@ def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -
     ahora_art = ahora_art.replace(minute=(ahora_art.minute // 10) * 10)
 
     cuadros = []
-    for paso in range(18):  # Hasta 3 horas hacia atrás en cortes de 10 minutos (ART)
+    for paso in range(18):
         dt_cuadro = ahora_art - timedelta(minutes=10 * paso)
         ts = dt_cuadro.strftime("%Y%m%d%H%M%S")
         url = f"{SINARAME_CACHE_BASE}/{radar}/{ts}.png"
@@ -372,7 +464,7 @@ def main() -> None:
     SALIDA_DIR.mkdir(exist_ok=True)
     corrida_utc = datetime.now(timezone.utc).strftime("%Y%m%d_%H%MZ")
 
-    # Modo de prueba manual para verificar GIF + Telegram sin depender de ACP activos
+    # Modo de prueba manual: conserva el formato de mensaje de prueba
     if os.getenv("FORCE_TEST", "").strip().lower() == "true":
         radar_prueba = os.getenv("TEST_RADAR", "RMA7").strip().upper()
         archivo_gif = SALIDA_DIR / f"TEST_{radar_prueba}_{corrida_utc}.gif"
@@ -386,7 +478,7 @@ def main() -> None:
         return
 
     aeropuertos = cargar_aeropuertos()
-    estado = cargar_estado()
+    estado = depurar_estado(cargar_estado())
 
     avisos = []
     for url in FEED_URLS:
@@ -413,47 +505,63 @@ def main() -> None:
         if not afectados:
             continue
 
-        radares_objetivo = []
+        # Agrupar aeropuertos afectados por radar para generar un solo GIF por radar
+        por_radar: dict[str, list[dict]] = {}
         for ad in afectados:
             for rad in ad["radares"]:
-                if rad not in radares_objetivo:
-                    radares_objetivo.append(rad)
+                lista_ads = por_radar.setdefault(rad, [])
+                if not any(x["oaci"] == ad["oaci"] for x in lista_ads):
+                    lista_ads.append(ad)
 
-        ads_texto = ", ".join(f"{a['oaci']} ({a['ad']})" for a in afectados)
-        print(f"[ACP] {aviso['titulo'] or acp_id} | Aeropuertos: {ads_texto}")
+        ads_global_texto = ", ".join(
+            f"{a['oaci']} ({a['ad']})" if a["ad"] else a["oaci"]
+            for a in afectados
+        )
+        titulo_acp = aviso["titulo"] or acp_id
+        print(f"[ACP] {titulo_acp} | Aeropuertos: {ads_global_texto}")
 
         gifs_creados = []
-        for rad in radares_objetivo:
+        for rad, ads_rad in por_radar.items():
             archivo_gif = SALIDA_DIR / f"{rad}_{corrida_utc}.gif"
-            ok, detalle = generar_gif_sinarame(rad, archivo_gif)
-            print(f" - {rad}: {'OK' if ok else 'OMITIDO'} ({detalle})")
+            ok, _detalle = generar_gif_sinarame(rad, archivo_gif)
+            print(f" - {rad}: {'OK' if ok else 'OMITIDO'}")
             if ok:
-                nombre = NOMBRES_RADARES.get(rad, "")
-                etiqueta = f"{rad} - {nombre}" if nombre else rad
-                caption = (
-                    f"ACP: {aviso['titulo'] or acp_id}\n"
-                    f"Aeropuertos: {ads_texto}\n"
-                    f"Radar: {etiqueta}\n"
-                    f"{detalle}"
+                ads_rad_texto = ", ".join(
+                    f"{a['oaci']} ({a['ad']})" if a["ad"] else a["oaci"]
+                    for a in ads_rad
                 )
+                nombre_radar = NOMBRES_RADARES.get(rad, "")
+                etiqueta_radar = f"{rad} - {nombre_radar}" if nombre_radar else rad
+
+                lineas = [
+                    f"ACP: {titulo_acp}",
+                    f"Aeropuertos: {ads_rad_texto}",
+                    f"Radar: {etiqueta_radar}",
+                ]
+                if aviso.get("emision"):
+                    lineas.append(f"Emisión: {aviso['emision']}")
+                if aviso.get("validez"):
+                    lineas.append(f"Validez: {aviso['validez']}")
+
+                caption = "\n".join(lineas)
                 enviado = enviar_gif_telegram(archivo_gif, caption)
                 gifs_creados.append({
                     "radar": rad,
+                    "aeropuertos": [a["oaci"] for a in ads_rad],
                     "archivo": str(archivo_gif),
-                    "rango_art": detalle,
                     "telegram_enviado": enviado,
                 })
 
         estado[acp_id] = {
             "detectado_utc": datetime.now(timezone.utc).isoformat(),
             "aeropuertos": [a["oaci"] for a in afectados],
-            "radares": radares_objetivo,
+            "radares": list(por_radar.keys()),
             "gifs": gifs_creados,
         }
         resumen_corrida.append({
             "acp_id": acp_id,
-            "titulo": aviso["titulo"],
-            "aeropuertos": ads_texto,
+            "titulo": titulo_acp,
+            "aeropuertos": ads_global_texto,
             "gifs": gifs_creados,
         })
 
