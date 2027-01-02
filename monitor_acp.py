@@ -65,9 +65,10 @@ NOMBRES_RADARES_FALLBACK = {
     "PER": "Pergamino (Buenos Aires)",
 }
 
-# Filtro de ruido (ajustable por entorno si necesitás más o menos limpieza)
+# Filtro de ruido y opciones de envío (ajustables por entorno)
 FILTRAR_RUIDO = os.getenv("FILTRAR_RUIDO", "true").strip().lower() == "true"
 MORFOLOGIA_RUIDO = os.getenv("MORFOLOGIA_RUIDO", "true").strip().lower() == "true"
+ENVIAR_GIF_DOCUMENTO = os.getenv("ENVIAR_GIF_DOCUMENTO", "true").strip().lower() == "true"
 RETENCION_ESTADO_HORAS = int(os.getenv("RETENCION_ESTADO_HORAS", "48"))
 
 
@@ -434,30 +435,59 @@ def generar_gif_sinarame(radar: str, destino: Path, cantidad_cuadros: int = 6) -
     return True, f"{formatear_ts_art(cuadros[0][0])} ART -> {formatear_ts_art(cuadros[-1][0])} ART ({len(cuadros)} cuadros)"
 
 
-def enviar_gif_telegram(archivo_gif: Path, caption: str) -> bool:
+def enviar_gif_telegram(
+    archivo_gif: Path,
+    caption: str,
+    enviar_documento: bool = ENVIAR_GIF_DOCUMENTO,
+) -> bool:
     token = os.getenv("TELEGRAM_BOT_TOKEN")
     chat_id = os.getenv("TELEGRAM_CHAT_ID")
+    doc_chat_id = os.getenv("TELEGRAM_DOC_CHAT_ID") or chat_id
     if not token or not chat_id:
         print("Aviso: faltan TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID; no se envía a Telegram.")
         return False
 
-    url = f"https://api.telegram.org/bot{token}/sendAnimation"
+    base_url = f"https://api.telegram.org/bot{token}"
+    ok_anim = False
+
+    # 1) Vista previa rápida (sendAnimation)
     try:
         with archivo_gif.open("rb") as f:
             resp = requests.post(
-                url,
+                f"{base_url}/sendAnimation",
                 data={"chat_id": chat_id, "caption": caption[:1024]},
-                files={"animation": f},
+                files={"animation": (archivo_gif.name, f, "image/gif")},
                 timeout=30,
             )
         if resp.status_code == 200:
-            print(f" - Telegram OK: {archivo_gif.name}")
-            return True
-        print(f" - Error Telegram ({resp.status_code}): {resp.text}")
-        return False
+            print(f" - Telegram OK (animación): {archivo_gif.name}")
+            ok_anim = True
+        else:
+            print(f" - Error Telegram sendAnimation ({resp.status_code}): {resp.text}")
     except requests.RequestException as exc:
-        print(f" - Error de red enviando a Telegram: {exc}")
-        return False
+        print(f" - Error de red en sendAnimation: {exc}")
+
+    # 2) Archivo .gif original sin reconversión (sendDocument)
+    if enviar_documento and doc_chat_id:
+        try:
+            with archivo_gif.open("rb") as f:
+                resp_doc = requests.post(
+                    f"{base_url}/sendDocument",
+                    data={
+                        "chat_id": doc_chat_id,
+                        "caption": f"Archivo GIF original: {archivo_gif.name}"[:1024],
+                    },
+                    files={"document": (archivo_gif.name, f, "image/gif")},
+                    timeout=30,
+                )
+            if resp_doc.status_code == 200:
+                print(f" - Telegram OK (documento GIF): {archivo_gif.name}")
+            else:
+                print(f" - Error Telegram sendDocument ({resp_doc.status_code}): {resp_doc.text}")
+        except requests.RequestException as exc:
+            print(f" - Error de red en sendDocument: {exc}")
+
+    return ok_anim
 
 
 def main() -> None:
