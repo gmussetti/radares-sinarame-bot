@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Radares SINARAME" />
+  <title>Radares SINARAME | Monitor ACP</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --badge: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    header span { font-size: 0.78rem; color: var(--muted); }
+    button.refresh {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .grid { display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .radar-title { font-size: 1rem; font-weight: 700; }
+    .badge {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--badge);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .meta {
+      padding: 0 14px 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .meta strong { color: var(--text); }
+    .gif-wrap {
+      background: #020617;
+      display: flex;
+      justify-content: center;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .gif-wrap img { width: 100%; height: auto; display: block; }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px 14px;
+    }
+    .btn {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Radares SINARAME</h1>
+      <span id="ultima-act">Cargando...</span>
+    </div>
+    <button class="refresh" onclick="cargarGifs()">Actualizar</button>
+  </header>
+
+  <main id="contenedor" class="grid">
+    <div class="empty">Cargando últimos GIFs...</div>
+  </main>
+
+  <script>
+    async function compartirGif(url, nombreArchivo) {
+      try {
+        const resp = await fetch(url);
+        const blob = await resp.blob();
+        const file = new File([blob], nombreArchivo, { type: "image/gif" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: nombreArchivo,
+          });
+          return;
+        }
+      } catch (err) {
+        if (err.name === "AbortError") return;
+      }
+      // Respaldo: descarga directa si el navegador no soporta compartir archivos
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nombreArchivo;
+      a.click();
+    }
+
+    async function cargarGifs() {
+      const cont = document.getElementById("contenedor");
+      const act = document.getElementById("ultima-act");
+      try {
+        const resp = await fetch("index.json?t=" + Date.now());
+        if (!resp.ok) throw new Error("Sin index.json todavía");
+        const data = await resp.json();
+        act.textContent = data.actualizado_art
+          ? `Actualizado: ${data.actualizado_art}`
+          : "Sin actualizaciones recientes";
+
+        if (!data.items || data.items.length === 0) {
+          cont.innerHTML = `<div class="empty">No hay GIFs publicados todavía.</div>`;
+          return;
+        }
+
+        cont.innerHTML = data.items.map((item) => {
+          const url = `${item.archivo}?t=${Date.now()}`;
+          return `
+            <article class="card">
+              <div class="card-header">
+                <div class="radar-title">${item.radar_label}</div>
+                <span class="badge">${item.tipo || "ACP"}</span>
+              </div>
+              <div class="meta">
+                ${item.titulo ? `<div><strong>Aviso:</strong> ${item.titulo}</div>` : ""}
+                ${item.aeropuertos ? `<div><strong>Aeropuertos:</strong> ${item.aeropuertos}</div>` : ""}
+                ${item.emision ? `<div><strong>Emisión:</strong> ${item.emision}</div>` : ""}
+                ${item.validez ? `<div><strong>Validez:</strong> ${item.validez}</div>` : ""}
+              </div>
+              <div class="gif-wrap">
+                <img src="${url}" alt="${item.radar_label}" loading="lazy" />
+              </div>
+              <div class="actions">
+                <button class="btn btn-primary" onclick="compartirGif('${url}', '${item.archivo}')">Compartir</button>
+                <a class="btn btn-secondary" href="${url}" download="${item.archivo}">Descargar</a>
+              </div>
+            </article>
+          `;
+        }).join("");
+      } catch (e) {
+        act.textContent = "Sin datos";
+        cont.innerHTML = `<div class="empty">Todavía no se publicó ningún GIF en <code>docs/index.json</code>.</div>`;
+      }
+    }
+
+    cargarGifs();
+  </script>
+</body>
+</html>
