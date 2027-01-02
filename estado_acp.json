@@ -35,5 +35,6 @@
         "telegram_enviado": true
       }
     ]
-  }
+  },
+  "enviados": []
 }

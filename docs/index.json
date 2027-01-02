@@ -1,5 +1,6 @@
 {
-  "actualizado_art": "02/01/2027 14:06 ART",
+  "actualizado_utc": "2027-01-02T17:16:56.766416+00:00",
+  "actualizado_art": "02/01/2027 14:16 ART",
   "items": [
     {
       "archivo": "RMA12_20270102_1706Z.gif",
@@ -38,13 +39,6 @@
       "emision": "02/01/2027 12:57 ART",
       "caption": "PRUEBA SINARAME\nRadar: RMA2 - Ezeiza (Buenos Aires)\n02/01/2027 11:50 ART -> 02/01/2027 12:40 ART (6 cuadros)",
       "publicado_utc": "2027-01-02T15:57:14.864088+00:00"
-    },
-    {
-      "archivo": "TEST_RMA2_20270102_1541Z.gif",
-      "radar_label": "RMA2 - Ezeiza (Buenos Aires)",
-      "tipo": "PRUEBA",
-      "titulo": "Prueba manual SINARAME",
-      "emision": "02/01/2027 12:41 ART"
     }
   ]
 }
