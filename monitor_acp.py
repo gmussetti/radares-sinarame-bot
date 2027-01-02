@@ -23,12 +23,13 @@ FEED_URLS = [
 SINARAME_CACHE_BASE = "https://radares.hidricosargentina.gob.ar/cache"
 TZ_SINARAME = ZoneInfo("America/Argentina/Buenos_Aires")
 
-# 2. Archivos de entrada, fondos, memoria y salida
+# 2. Archivos de entrada, fondos, memoria, salida y GitHub Pages
 AEROPUERTOS_CSV = Path("radares_aeropuerto.csv")
 RADARES_SMN_CSV = Path("radares_smn.csv")
 FONDOS_DIR = Path("fondos")
 ESTADO_FILE = Path("estado_acp.json")
 SALIDA_DIR = Path("salida_gifs")
+DOCS_DIR = Path("docs")
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0",
@@ -69,6 +70,7 @@ NOMBRES_RADARES_FALLBACK = {
 FILTRAR_RUIDO = os.getenv("FILTRAR_RUIDO", "true").strip().lower() == "true"
 MORFOLOGIA_RUIDO = os.getenv("MORFOLOGIA_RUIDO", "true").strip().lower() == "true"
 RETENCION_ESTADO_HORAS = int(os.getenv("RETENCION_ESTADO_HORAS", "48"))
+MAX_ITEMS_DOCS = int(os.getenv("MAX_ITEMS_DOCS", "12"))
 
 
 def limpiar_texto_acp(texto: str) -> str:
@@ -158,6 +160,35 @@ def guardar_estado(estado: dict) -> None:
         json.dumps(estado, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+
+
+def publicar_en_docs(archivo_gif: Path, item: dict, max_items: int = MAX_ITEMS_DOCS) -> None:
+    DOCS_DIR.mkdir(exist_ok=True)
+    destino = DOCS_DIR / archivo_gif.name
+    if archivo_gif.resolve() != destino.resolve():
+        destino.write_bytes(archivo_gif.read_bytes())
+
+    index_path = DOCS_DIR / "index.json"
+    data = {"actualizado_art": "", "items": []}
+    if index_path.exists():
+        try:
+            data = json.loads(index_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            pass
+
+    items = [x for x in data.get("items", []) if x.get("archivo") != archivo_gif.name]
+    items.insert(0, item)
+
+    # Limpiar archivos viejos que salgan del historial
+    for viejo in items[max_items:]:
+        ruta_vieja = DOCS_DIR / viejo.get("archivo", "")
+        if ruta_vieja.exists() and ruta_vieja.suffix.lower() == ".gif":
+            ruta_vieja.unlink(missing_ok=True)
+
+    data["items"] = items[:max_items]
+    data["actualizado_art"] = datetime.now(TZ_SINARAME).strftime("%d/%m/%Y %H:%M ART")
+    index_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f" - Publicado en docs/: {archivo_gif.name}")
 
 
 def normalizar_radar_sinarame(codigo: str) -> str | None:
@@ -464,7 +495,7 @@ def main() -> None:
     SALIDA_DIR.mkdir(exist_ok=True)
     corrida_utc = datetime.now(timezone.utc).strftime("%Y%m%d_%H%MZ")
 
-    # Modo de prueba manual: conserva el formato de mensaje de prueba
+    # Modo de prueba manual: conserva el formato de mensaje de prueba y publica en docs/
     if os.getenv("FORCE_TEST", "").strip().lower() == "true":
         radar_prueba = os.getenv("TEST_RADAR", "RMA7").strip().upper()
         archivo_gif = SALIDA_DIR / f"TEST_{radar_prueba}_{corrida_utc}.gif"
@@ -475,6 +506,13 @@ def main() -> None:
             etiqueta = f"{radar_prueba} - {nombre}" if nombre else radar_prueba
             caption = f"PRUEBA SINARAME\nRadar: {etiqueta}\n{detalle}"
             enviar_gif_telegram(archivo_gif, caption)
+            publicar_en_docs(archivo_gif, {
+                "archivo": archivo_gif.name,
+                "radar_label": etiqueta,
+                "tipo": "PRUEBA",
+                "titulo": "Prueba manual SINARAME",
+                "emision": datetime.now(TZ_SINARAME).strftime("%d/%m/%Y %H:%M ART"),
+            })
         return
 
     aeropuertos = cargar_aeropuertos()
@@ -545,6 +583,15 @@ def main() -> None:
 
                 caption = "\n".join(lineas)
                 enviado = enviar_gif_telegram(archivo_gif, caption)
+                publicar_en_docs(archivo_gif, {
+                    "archivo": archivo_gif.name,
+                    "radar_label": etiqueta_radar,
+                    "tipo": "ACP",
+                    "titulo": titulo_acp,
+                    "aeropuertos": ads_rad_texto,
+                    "emision": aviso.get("emision"),
+                    "validez": aviso.get("validez"),
+                })
                 gifs_creados.append({
                     "radar": rad,
                     "aeropuertos": [a["oaci"] for a in ads_rad],
